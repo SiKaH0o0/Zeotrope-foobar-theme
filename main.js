@@ -35,6 +35,15 @@ try {
     }
 } catch (e) {}
 
+// One-time auto-hide of native Columns UI toolbars & status bar for a clean frameless look
+if (!window.GetProperty("AmberStudio.AutoHidNativeBars", false)) {
+    window.SetProperty("AmberStudio.AutoHidNativeBars", true);
+    setTimeout(() => {
+        try { fb.RunMainMenuCommand("View/Show toolbars"); } catch (e) {}
+        try { fb.RunMainMenuCommand("View/Show status bar"); } catch (e) {}
+    }, 150);
+}
+
 // Initialize modules
 Theme.init();
 WaveformBar.init();
