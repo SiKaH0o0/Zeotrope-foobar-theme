@@ -134,15 +134,7 @@ const HeaderBar = {
             if (m.specs) gr.GdiDrawText(m.specs, Theme.fonts.small, c.textMuted, infoX, cy + S(67), infoW, S(16), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
         }
 
-        // --- RIGHT (Row 2 ControlStrip right-aligned): Menu icon only ---
-        const rightEnd = x + w - S(18);
         const ctrlMidY = y + headerH + Math.floor(ctrlH / 2);
-
-        const menuR = S(18);
-        const menuX = rightEnd - menuR;
-        addBtn("menu", menuX - menuR, ctrlMidY - menuR, menuR * 2, menuR * 2, "菜单 / 设置");
-        if (this.hoverId === "menu") gr.FillRoundRect(menuX - menuR, ctrlMidY - menuR, menuR * 2, menuR * 2, S(7), S(7), c.bgHover);
-        Icons.drawMenu(gr, menuX, ctrlMidY, Sf(8.2), this.hoverId === "menu" ? c.accent : c.iconMain);
 
         // --- CENTER OF ROW 1: Reserved slot for Morphing Progress / Waveform Bar ---
         const waveSlotX = x + leftBlockW + S(14);

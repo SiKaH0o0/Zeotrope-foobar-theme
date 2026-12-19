@@ -145,7 +145,7 @@ const BottomBar = {
             return true;
         }
         if (this.prefBtnRect && pointInRect(x, y, this.prefBtnRect)) {
-            fb.RunMainMenuCommand("File/Preferences");
+            HeaderBar.openAppMenu(this.prefBtnRect.x, this.prefBtnRect.y - S(4));
             return true;
         }
         return true;
