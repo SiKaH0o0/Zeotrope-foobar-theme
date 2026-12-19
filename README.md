@@ -46,23 +46,28 @@ Zeotrope ships with **5 seekbar styles** (switchable in the bottom-left `≡` me
 ## Quick Start
 
 ### 1. Prerequisites
-- **foobar2000 v2.x** (64-bit recommended)
-- **[foo_uie_jsplitter](https://github.com/LUR-2022/JSplitter)** `v4.4+`
+- **foobar2000 v2.x (x64)**
+- **[foo_uie_jsplitter](https://github.com/LUR-2022/JSplitter) `v4.4+`** *(Required: Zeotrope uses `fb.Window`, `utils.GetWaveformAsync`, and IME APIs; older JSplitter, Spider Monkey Panel, and JScript Panel 3 are not supported.)*
+- **[foo_ui_columns](https://yuo.be/columns-ui)** *(Required for 1-click `Zeotrope.fcl` import; Default UI users can still load `main.js` manually.)*
 
-### 2. Get Zeotrope
-Clone or download this repo **anywhere** on your computer (works with both portable and standard installs):
+### 2. Clone into your foobar2000 `themes\Zeotrope` folder
+`Zeotrope.fcl` references the profile-relative path `themes\Zeotrope\main.js` (zero hardcoded drive letters, 100% portable). Clone directly as `Zeotrope` into your profile's `themes` folder:
+
+- **Portable install**: `<foobar2000>\profile\themes\`
+- **Standard install**: `%APPDATA%\foobar2000-v2\themes\`
 
 ```powershell
-git clone https://github.com/SiKaH0o0/foobar2000-amber-studio.git
+# Run inside your foobar2000 profile\themes\ directory
+git clone https://github.com/SiKaH0o0/Zeotrope-foobar-theme.git Zeotrope
 ```
 
-### 3. Load in foobar2000
-- **Columns UI (Recommended — 1-Click Layout)**:
-  1. Open `Ctrl + P` → **Display → Columns UI → Main** → click **Import...** and select **`Zeotrope.fcl`** (automatically sets the single JSplitter layout and hides native toolbars & status bars).
-  2. Right-click the panel (`Shift + Right-click` if already loaded) → **Configure...** → **Script source → File** → select `main.js` → **OK**.
-- **Default UI**:
+### 3. Activate in foobar2000
+- **Columns UI (Recommended — 1-Click Zero-Config)**:
+  - Open `Ctrl + P` → **Display → Columns UI → Main** → click **Import...** and select **`Zeotrope.fcl`**.
+  - That's it! It automatically configures the single JSplitter layout, hides native toolbars & status bars, and loads `themes\Zeotrope\main.js`.
+- **Default UI (or custom folder)**:
   1. Enable **View → Layout → Enable layout editing mode** → right-click main area → **Replace UI Element → JSplitter** → exit editing mode.
-  2. Right-click the panel → **Configure...** → **Script source → File** → select `main.js` → **OK**.
+  2. Right-click the panel → **Configure...** → **Script source → File** → select `main.js` → **OK**. *(Note: picking `main.js` manually writes an absolute path; if you later move drives/PCs, use the `themes\Zeotrope` folder + `.fcl` above.)*
 
 ## Controls & Shortcuts
 

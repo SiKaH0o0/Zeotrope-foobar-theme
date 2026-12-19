@@ -46,23 +46,28 @@
 ## 快速上手
 
 ### 1. 准备环境
-- **foobar2000 v2.x**（推荐 64 位）
-- **[foo_uie_jsplitter](https://github.com/LUR-2022/JSplitter)** `v4.4+`
+- **foobar2000 v2.x（x64 64 位）**
+- **[foo_uie_jsplitter](https://github.com/LUR-2022/JSplitter) `v4.4+`** *（强依赖：主题使用了 `fb.Window` 无边框、`utils.GetWaveformAsync` 波形解码与 IME 接口，不支持旧版 JSplitter、Spider Monkey Panel 或 JScript Panel 3。）*
+- **[foo_ui_columns](https://yuo.be/columns-ui)** *（一键导入 `Zeotrope.fcl` 所需；Default UI 用户也可手动加载 `main.js`。）*
 
-### 2. 下载主题
-将本仓库克隆或下载到电脑**任意目录**（便携版与标准安装版通用，不限制文件夹名）：
+### 2. 克隆到 foobar2000 的 `themes\Zeotrope` 目录
+`Zeotrope.fcl` 内部记录的是相对于 `profile` 的便携路径 `themes\Zeotrope\main.js`（不写死盘符）。为了实现**导入 `.fcl` 即用且免配路径**，请克隆并命名为 `Zeotrope` 放入对应的 `themes` 目录：
+
+- **便携版（Portable）**：`<foobar2000>\profile\themes\`
+- **标准安装版（Standard）**：`%APPDATA%\foobar2000-v2\themes\`
 
 ```powershell
-git clone https://github.com/SiKaH0o0/foobar2000-amber-studio.git
+# 在上述 themes 目录内执行
+git clone https://github.com/SiKaH0o0/Zeotrope-foobar-theme.git Zeotrope
 ```
 
-### 3. 在 foobar2000 中加载
-- **Columns UI（推荐 — 一键导入配置）**：
-  1. 按 `Ctrl + P` → **Display → Columns UI → Main** → 点击底部 **Import...** 导入仓库自带的 **`Zeotrope.fcl`**（自动设为单 JSplitter 布局并隐藏原生工具栏、状态栏与状态面板）。
-  2. 右键面板（已加载脚本时按 `Shift + 右键`）→ **Configure...** → **Script source → File** → 选择 `main.js` → 点 **OK**。
-- **Default UI**：
+### 3. 在 foobar2000 中启用
+- **Columns UI（推荐 — 一键导入即用）**：
+  - 按 `Ctrl + P` → **Display → Columns UI → Main** → 点击底部 **Import...** 选择 **`Zeotrope.fcl`**。
+  - 无需额外操作！它会自动设为单 JSplitter 布局、隐藏原生工具栏/状态栏，并自动加载 `themes\Zeotrope\main.js`。
+- **Default UI（或自定义路径）**：
   1. 开启 **View → Layout → Enable layout editing mode** → 右键主区域 → **Replace UI Element → JSplitter** → 关闭编辑模式。
-  2. 右键面板 → **Configure...** → **Script source → File** → 选择 `main.js` → 点 **OK**。
+  2. 右键面板 → **Configure...** → **Script source → File** → 选择 `main.js` → 点 **OK**。*（注：手动指定文件会写入绝对路径，换盘符或拷贝到其他电脑时推荐优先使用上面的 `themes\Zeotrope` + `.fcl` 方案。）*
 
 ## 交互与快捷键
 
