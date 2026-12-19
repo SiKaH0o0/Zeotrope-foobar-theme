@@ -17,12 +17,12 @@
 
 **Zeotrope** brings a restrained, modern desktop player experience to **foobar2000**—combining **AIMP**'s crisp warm-orange three-column clarity with **MusicBee**'s charcoal dark mode and inline album drawer, all rendered natively in a single **`foo_uie_jsplitter`** panel with zero external assets.
 
-<!-- Add your screenshots to ./screenshots/ and uncomment below:
 <p align="center">
-  <img src="screenshots/light.png" alt="Zeotrope Light Mode" width="49%" />
-  <img src="screenshots/dark.png" alt="Zeotrope Dark Mode" width="49%" />
+  <img src="screenshots/light.png" alt="Zeotrope Light Mode" width="100%" />
 </p>
--->
+<p align="center">
+  <img src="screenshots/dark.png" alt="Zeotrope Dark Mode with Inline Album Drawer" width="100%" />
+</p>
 
 ## Why Zeotrope
 

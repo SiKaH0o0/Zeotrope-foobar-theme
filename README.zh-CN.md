@@ -17,12 +17,12 @@
 
 **Zeotrope** 是一套基于单个 **`foo_uie_jsplitter`** 面板原生绘制的 **foobar2000** 现代皮肤——融合 **AIMP** 清爽暖橙三栏结构与 **MusicBee** 质感暗黑模式及专辑内联抽屉，零外置图片依赖，开箱即用。
 
-<!-- 截图放入 ./screenshots/ 目录后取消下方注释即可展示：
 <p align="center">
-  <img src="screenshots/light.png" alt="Zeotrope 浅色模式" width="49%" />
-  <img src="screenshots/dark.png" alt="Zeotrope 深色模式" width="49%" />
+  <img src="screenshots/light.png" alt="Zeotrope 浅色模式（展开声波态）" width="100%" />
 </p>
--->
+<p align="center">
+  <img src="screenshots/dark.png" alt="Zeotrope 深色模式（专辑内联抽屉）" width="100%" />
+</p>
 
 ## 核心亮点
 
