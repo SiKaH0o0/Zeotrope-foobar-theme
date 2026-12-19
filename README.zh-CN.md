@@ -57,11 +57,12 @@ git clone https://github.com/SiKaH0o0/foobar2000-amber-studio.git
 ```
 
 ### 3. 在 foobar2000 中加载
-- **Columns UI**：按 `Ctrl + P` → **Display → Columns UI → Layout** → 将根面板替换为单个 **JSplitter** → 点 **Apply**。
-- **Default UI**：**View → Layout → Enable layout editing mode** → 右键主区域 → **Replace UI Element → JSplitter** → 关闭编辑模式。
-- 右键该面板（已加载脚本时按 `Shift + 右键`）→ **Configure...** → **Script source → File** → 选择目录里的 `main.js` → 点 **OK**。
-
-> 首次加载时，Zeotrope 会自动隐藏原生工具栏与状态栏以呈现完整无边框界面；随时可在左下角 `≡` 菜单中重新显示。
+- **Columns UI（推荐 — 一键导入配置）**：
+  1. 按 `Ctrl + P` → **Display → Columns UI → Main** → 点击底部 **Import...** 导入仓库自带的 **`Zeotrope.fcl`**（自动设为单 JSplitter 布局并隐藏原生工具栏、状态栏与状态面板）。
+  2. 右键面板（已加载脚本时按 `Shift + 右键`）→ **Configure...** → **Script source → File** → 选择 `main.js` → 点 **OK**。
+- **Default UI**：
+  1. 开启 **View → Layout → Enable layout editing mode** → 右键主区域 → **Replace UI Element → JSplitter** → 关闭编辑模式。
+  2. 右键面板 → **Configure...** → **Script source → File** → 选择 `main.js` → 点 **OK**。
 
 ## 交互与快捷键
 
@@ -79,6 +80,7 @@ git clone https://github.com/SiKaH0o0/foobar2000-amber-studio.git
 
 ```text
 .
+├── Zeotrope.fcl   # 便携式 Columns UI 布局预设（单 JSplitter + 自动隐藏原生栏）
 ├── main.js        # 入口文件、无边框窗口初始化与回调分发
 ├── theme.js       # 明暗配色、中英双语 i18n、HiDPI 缩放引擎与矢量图标
 ├── library.js     # 媒体库/播放列表索引、异步封面 LRU 缓存、排序与搜索

@@ -57,11 +57,12 @@ git clone https://github.com/SiKaH0o0/foobar2000-amber-studio.git
 ```
 
 ### 3. Load in foobar2000
-- **Columns UI**: `Ctrl + P` → **Display → Columns UI → Layout** → replace root with a single **JSplitter** panel → **Apply**.
-- **Default UI**: **View → Layout → Enable layout editing mode** → right-click main area → **Replace UI Element → JSplitter** → exit editing mode.
-- Right-click the panel (`Shift + Right-click` if already loaded) → **Configure...** → **Script source → File** → select `main.js` → **OK**.
-
-> On first load, Zeotrope automatically hides native toolbars and status bars for a seamless frameless look. You can toggle them back anytime via the bottom-left `≡` menu.
+- **Columns UI (Recommended — 1-Click Layout)**:
+  1. Open `Ctrl + P` → **Display → Columns UI → Main** → click **Import...** and select **`Zeotrope.fcl`** (automatically sets the single JSplitter layout and hides native toolbars & status bars).
+  2. Right-click the panel (`Shift + Right-click` if already loaded) → **Configure...** → **Script source → File** → select `main.js` → **OK**.
+- **Default UI**:
+  1. Enable **View → Layout → Enable layout editing mode** → right-click main area → **Replace UI Element → JSplitter** → exit editing mode.
+  2. Right-click the panel → **Configure...** → **Script source → File** → select `main.js` → **OK**.
 
 ## Controls & Shortcuts
 
@@ -79,6 +80,7 @@ git clone https://github.com/SiKaH0o0/foobar2000-amber-studio.git
 
 ```text
 .
+├── Zeotrope.fcl   # Portable Columns UI layout preset (frameless, toolbars/status hidden)
 ├── main.js        # Entry point, frameless window & event router
 ├── theme.js       # Light/Dark tokens, EN/ZH i18n, HiDPI scaler, vector icons
 ├── library.js     # Library/playlist indexer, async LRU album art cache, sort/filter
