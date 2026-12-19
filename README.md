@@ -4,6 +4,7 @@
 
 **A single-panel theme for foobar2000 v2 (x64), with light and dark modes and HiDPI support**
 
+[![Status](https://img.shields.io/badge/Status-Early%20Development%20(WIP)-D97706?style=flat-square)](#status--disclaimer)
 [![foobar2000](https://img.shields.io/badge/foobar2000-v2.x%20x64-E88A2E?style=flat-square)](https://www.foobar2000.org/)
 [![JSplitter](https://img.shields.io/badge/JSplitter-4.4%2B-333333?style=flat-square)](https://github.com/LUR-2022/JSplitter)
 [![UI](https://img.shields.io/badge/UI-Columns%20UI%20%7C%20Default%20UI-555555?style=flat-square)](#quick-start)
@@ -14,6 +15,17 @@
 </div>
 
 ---
+
+> [!WARNING]
+> **Early Development (WIP / Alpha) — Expect Bugs!**  
+> This project is still under active development and is **not a finished release**. You will likely encounter visual glitches, missing edge-case handling, or breaking layout/config changes between commits.  
+> Please back up your foobar2000 `profile` before trying it, and feel free to open an issue if you hit a bug or have suggestions.
+
+## Status & Disclaimer
+
+- **Current stage**: Early prototype / active iteration.
+- **Screenshots**: The preview images below show the target design and layout direction; actual rendering on your setup may vary depending on DPI, library tags, and `foo_uie_jsplitter` / `foo_ui_columns` versions.
+- **Stability**: Not yet recommended for users looking for a polished, zero-maintenance daily-driver skin.
 
 Zeotrope draws its whole interface inside one `foo_uie_jsplitter` panel. The warm-orange, three-column layout takes cues from AIMP; the dark mode and the tracklist that opens in place under an album take cues from MusicBee. The theme doesn't use any external image files.
 

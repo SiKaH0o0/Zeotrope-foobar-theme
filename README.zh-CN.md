@@ -4,6 +4,7 @@
 
 **为 foobar2000 v2 (x64) 做的单面板主题，支持高分屏和明暗模式**
 
+[![Status](https://img.shields.io/badge/状态-早期开发中%20(WIP)-D97706?style=flat-square)](#开发状态与说明)
 [![foobar2000](https://img.shields.io/badge/foobar2000-v2.x%20x64-E88A2E?style=flat-square)](https://www.foobar2000.org/)
 [![JSplitter](https://img.shields.io/badge/JSplitter-4.4%2B-333333?style=flat-square)](https://github.com/LUR-2022/JSplitter)
 [![UI](https://img.shields.io/badge/UI-Columns%20UI%20%7C%20Default%20UI-555555?style=flat-square)](#快速上手)
@@ -14,6 +15,17 @@
 </div>
 
 ---
+
+> [!WARNING]
+> **本项目仍处于早期开发阶段（WIP / Alpha），存在较多已知/未知 Bug！**  
+> 当前代码仍在快速试错和调整中，**还不是正式成品**，随时可能遇到显示错位、边界未处理、功能不完善或版本间配置不兼容等问题。  
+> 使用前请务必备份你自己的 foobar2000 `profile` 目录；如果遇到问题欢迎提 Issue 反馈，但暂不建议追求稳定省心的用户直接当作主力皮肤使用。
+
+## 开发状态与说明
+
+- **当前进度**：早期原型开发与高频迭代阶段。
+- **关于预览图**：下方预览图用于展示整体设计与目标布局效果，实际运行效果会受系统 DPI、本地曲库标签规范及组件版本影响，可能与预览存在差异。
+- **欢迎参与**：如果你熟悉 `foo_uie_jsplitter` 或有改进建议，非常欢迎提交 Issue 或 PR。
 
 Zeotrope 是一个 foobar2000 v2 主题，整个界面都画在一个 `foo_uie_jsplitter` 面板里。暖橙色的三栏布局借鉴了 AIMP，深色模式和点击专辑后在原位展开的曲目列表借鉴了 MusicBee。主题不需要外置图片。
 
