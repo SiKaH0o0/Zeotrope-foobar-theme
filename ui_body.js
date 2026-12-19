@@ -86,17 +86,21 @@ const BodyView = {
     leftScroll: 0,
     midScroll: 0,
     rightScroll: 0,
+    drawerScroll: 0,
     leftMaxScroll: 0,
     midMaxScroll: 0,
     rightMaxScroll: 0,
+    drawerMaxScroll: 0,
 
     leftRows: [],
     sortBtns: [],
     albumCards: [],
+    drawerRect: null,
     drawerTrackRows: [],
     drawerCloseRect: null,
     drawerPlayAllRect: null,
     plTabs: [],
+    plDropdownBtn: null,
     plAddBtn: null,
     plRows: [],
 
@@ -236,6 +240,7 @@ const BodyView = {
         const c = Theme.c;
         this.sortBtns = [];
         this.albumCards = [];
+        this.drawerRect = null;
         this.drawerTrackRows = [];
         this.drawerCloseRect = null;
         this.drawerPlayAllRect = null;
@@ -378,6 +383,7 @@ const BodyView = {
 
     drawAlbumDrawer(gr, x, y, w, h, alb) {
         const c = Theme.c;
+        this.drawerRect = { x, y, w, h };
         gr.SetSmoothingMode(4);
         gr.FillRoundRect(x, y, w, h, S(8), S(8), c.bgDrawer);
         gr.DrawRoundRect(x, y, w, h, S(8), S(8), 1, c.borderStrong);
@@ -412,20 +418,30 @@ const BodyView = {
         this.drawerCloseRect = cb;
         Icons.drawClose(gr, cb.x + cb.w / 2, cb.y + cb.h / 2, Sf(4.6), c.iconMuted);
 
+        // Scrollable track list inside drawer
         const rowStep = S(26);
-        const maxRows = Math.floor((h - S(56)) / rowStep);
-        let ty = y + S(52);
-        for (let i = 0; i < Math.min(alb.tracks.length, maxRows); i++) {
+        const listTop = y + S(52);
+        const listH = Math.max(S(24), h - S(60));
+        const totalTrackH = alb.tracks.length * rowStep;
+        this.drawerMaxScroll = Math.max(0, totalTrackH - listH);
+        this.drawerScroll = Math.max(0, Math.min(this.drawerScroll, this.drawerMaxScroll));
+
+        const contentW = this.drawerMaxScroll > 0 ? (listW - S(10)) : listW;
+        gr.PushClip(hx, listTop, listW, listH);
+        for (let i = 0; i < alb.tracks.length; i++) {
+            const ty = listTop + i * rowStep - this.drawerScroll;
+            if (ty + rowStep < listTop || ty > listTop + listH) continue;
             const tr = alb.tracks[i];
-            const rowRect = { x: hx, y: ty, w: listW, h: rowStep - S(2), track: tr, album: alb, idx: i };
+            const rowRect = { x: hx, y: ty, w: contentW, h: rowStep - S(2), track: tr, album: alb, idx: i };
             this.drawerTrackRows.push(rowRect);
             if (this.hoverDrawerTrack === i) {
-                gr.FillRoundRect(hx, ty, listW, rowRect.h, S(4), S(4), c.bgSelectedSoft);
+                gr.FillRoundRect(hx, ty, contentW, rowRect.h, S(4), S(4), c.bgSelectedSoft);
             }
-            gr.GdiDrawText(`${tr.trackNo}.  ${tr.title}`, Theme.fonts.small, c.text, hx + S(6), ty, listW - S(64), rowRect.h, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-            gr.GdiDrawText(formatTime(tr.duration), Theme.fonts.tiny, c.textSecondary, hx + listW - S(56), ty, S(50), rowRect.h, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-            ty += rowStep;
+            gr.GdiDrawText(`${tr.trackNo}.  ${tr.title}`, Theme.fonts.small, c.text, hx + S(6), ty, contentW - S(64), rowRect.h, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+            gr.GdiDrawText(formatTime(tr.duration), Theme.fonts.tiny, c.textSecondary, hx + contentW - S(56), ty, S(50), rowRect.h, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
         }
+        this.drawScrollbar(gr, hx + listW, listTop, listH, this.drawerScroll, this.drawerMaxScroll);
+        gr.PopClip();
     },
 
     // ========================================================================
@@ -440,24 +456,46 @@ const BodyView = {
         gr.FillSolidRect(r.x, r.y, r.w, tabH, c.bg);
         gr.DrawLine(r.x, r.y + tabH - 1, r.x + r.w, r.y + tabH - 1, 1, c.border);
 
-        const plusW = S(30);
+        const plusW = S(28);
+        const dropW = S(24);
         this.plAddBtn = { x: r.x + r.w - plusW - S(4), y: r.y + S(3), w: plusW, h: tabH - S(6) };
-        Icons.drawPlus(gr, this.plAddBtn.x + plusW / 2, r.y + tabH / 2, Sf(5.5), c.iconMain);
+        this.plDropdownBtn = { x: this.plAddBtn.x - dropW - S(2), y: r.y + S(3), w: dropW, h: tabH - S(6) };
+        Icons.drawPlus(gr, this.plAddBtn.x + plusW / 2, r.y + tabH / 2, Sf(5.2), c.iconMain);
+        Icons.drawChevron(gr, this.plDropdownBtn.x + dropW / 2, r.y + tabH / 2, Sf(3.8), true, c.iconMuted);
 
-        let tx = r.x + S(10);
-        const maxTabX = this.plAddBtn.x - S(6);
+        const maxTabX = this.plDropdownBtn.x - S(6);
         const plCount = plman.PlaylistCount;
         const activePl = plman.ActivePlaylist;
-        for (let i = 0; i < plCount && tx < maxTabX - S(30); i++) {
+
+        // Compute widths for all tabs and ensure the active playlist tab is always visible
+        const tabMeta = [];
+        for (let i = 0; i < plCount; i++) {
             const name = plman.GetPlaylistName(i) || `Playlist ${i + 1}`;
             const isAct = (i === activePl);
-            const tw = Math.min(S(120), Math.max(S(46), gr.CalcTextWidth(name, isAct ? Theme.fonts.tabActive : Theme.fonts.tab, true) + S(16)));
-            if (tx + tw > maxTabX) break;
-            this.plTabs.push({ idx: i, x: tx, y: r.y, w: tw, h: tabH });
-            const isHover = (this.hoverPlTab === i);
-            if (isHover && !isAct) gr.FillSolidRect(tx, r.y + S(2), tw, tabH - S(4), c.bgHover);
-            gr.GdiDrawText(name, isAct ? Theme.fonts.tabActive : Theme.fonts.tab, isAct ? c.text : c.textSecondary, tx + S(4), r.y, tw - S(8), tabH, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-            if (isAct) {
+            const tw = Math.min(S(115), Math.max(S(46), gr.CalcTextWidth(name, isAct ? Theme.fonts.tabActive : Theme.fonts.tab, true) + S(16)));
+            tabMeta.push({ idx: i, name, isAct, tw });
+        }
+        const availTabW = Math.max(S(40), maxTabX - (r.x + S(10)));
+        let startIdx = 0;
+        if (activePl >= 0 && activePl < tabMeta.length) {
+            let sum = 0;
+            for (let i = 0; i <= activePl; i++) sum += tabMeta[i].tw + S(2);
+            while (sum > availTabW && startIdx < activePl) {
+                sum -= tabMeta[startIdx].tw + S(2);
+                startIdx++;
+            }
+        }
+
+        let tx = r.x + S(10);
+        for (let i = startIdx; i < tabMeta.length && tx < maxTabX - S(30); i++) {
+            const tm = tabMeta[i];
+            const tw = Math.min(tm.tw, maxTabX - tx);
+            if (tw < S(32)) break;
+            this.plTabs.push({ idx: tm.idx, x: tx, y: r.y, w: tw, h: tabH });
+            const isHover = (this.hoverPlTab === tm.idx);
+            if (isHover && !tm.isAct) gr.FillSolidRect(tx, r.y + S(2), tw, tabH - S(4), c.bgHover);
+            gr.GdiDrawText(tm.name, tm.isAct ? Theme.fonts.tabActive : Theme.fonts.tab, tm.isAct ? c.text : c.textSecondary, tx + S(4), r.y, tw - S(8), tabH, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+            if (tm.isAct) {
                 gr.FillSolidRect(tx + S(4), r.y + tabH - S(2), tw - S(8), Math.max(2, S(2)), c.accent);
             }
             tx += tw + S(2);
@@ -614,6 +652,7 @@ const BodyView = {
                     } else {
                         Library.selectedAlbumKey = card.album.key;
                         Library.expandedAlbumKey = (Library.expandedAlbumKey === card.album.key) ? null : card.album.key;
+                        this.drawerScroll = 0;
                         Library.sendAlbumToPlaylist(card.album, false);
                     }
                     window.Repaint();
@@ -628,6 +667,22 @@ const BodyView = {
                 const newIdx = plman.CreatePlaylist(plman.PlaylistCount, `Playlist ${plman.PlaylistCount + 1}`);
                 plman.ActivePlaylist = newIdx;
                 window.Repaint();
+                return true;
+            }
+            if (this.plDropdownBtn && pointInRect(x, y, this.plDropdownBtn)) {
+                const menu = window.CreatePopupMenu();
+                const ap = plman.ActivePlaylist;
+                for (let i = 0; i < plman.PlaylistCount; i++) {
+                    const pName = plman.GetPlaylistName(i) || `Playlist ${i + 1}`;
+                    const pCnt = plman.PlaylistItemCount(i);
+                    menu.AppendMenuItem(i === ap ? 8 : 0, i + 1, `${pName}  (${pCnt})`);
+                }
+                const picked = menu.TrackPopupMenu(this.plDropdownBtn.x, this.plDropdownBtn.y + this.plDropdownBtn.h + S(2));
+                if (picked > 0) {
+                    plman.ActivePlaylist = picked - 1;
+                    this.rightScroll = 0;
+                    window.Repaint();
+                }
                 return true;
             }
             for (const tab of this.plTabs) {
@@ -789,6 +844,13 @@ const BodyView = {
             return true;
         }
         if (pointInRect(x, y, this.midRect)) {
+            if (this.drawerRect && this.drawerMaxScroll > 0 && pointInRect(x, y, this.drawerRect)) {
+                const nextDrawer = Math.max(0, Math.min(this.drawerMaxScroll, this.drawerScroll + delta));
+                if (nextDrawer !== this.drawerScroll) {
+                    this.drawerScroll = nextDrawer;
+                    return true;
+                }
+            }
             this.midScroll = Math.max(0, Math.min(this.midMaxScroll, this.midScroll + delta));
             return true;
         }

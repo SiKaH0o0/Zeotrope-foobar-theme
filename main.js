@@ -74,7 +74,7 @@ function on_paint(gr) {
 }
 
 function on_size(w, h) {
-    window.Repaint();
+    // JSplitter automatically repaints after on_size; do NOT call window.Repaint() here.
 }
 
 function on_mouse_lbtn_down(x, y, mask) {
