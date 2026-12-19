@@ -1,7 +1,7 @@
 ﻿"use strict";
 
 // ============================================================================
-// Amber Studio - Bottom Quick Search & Status Bar (HiDPI-aware + IME)
+// Zeotrope - Bottom Quick Search & Status Bar (HiDPI-aware + IME)
 // ============================================================================
 
 const BottomBar = {

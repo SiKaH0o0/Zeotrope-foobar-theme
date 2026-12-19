@@ -1,7 +1,7 @@
 ﻿"use strict";
 
 // ============================================================================
-// Amber Studio - 3-Column Workspace (HiDPI-aware)
+// Zeotrope - 3-Column Workspace (HiDPI-aware)
 // ============================================================================
 
 const PlaylistState = {
@@ -107,8 +107,8 @@ const BodyView = {
     hoverPlTab: -1,
 
     init() {
-        this.leftW = Math.max(160, Math.min(360, window.GetProperty("AmberStudio.LeftW", 230)));
-        this.rightW = Math.max(220, Math.min(480, window.GetProperty("AmberStudio.RightW", 330)));
+        this.leftW = Math.max(160, Math.min(360, window.GetProperty("Zeotrope.LeftW", 230)));
+        this.rightW = Math.max(220, Math.min(480, window.GetProperty("Zeotrope.RightW", 330)));
     },
 
     drawScrollbar(gr, x, y, h, scroll, maxScroll) {
@@ -718,13 +718,13 @@ const BodyView = {
     onMouseMove(x, y) {
         if (this.draggingDiv === 1) {
             this.leftW = Math.max(150, Math.min(380, Math.round((x - this.rect.x) / Theme.scale)));
-            window.SetProperty("AmberStudio.LeftW", this.leftW);
+            window.SetProperty("Zeotrope.LeftW", this.leftW);
             window.SetCursor(32644);
             return true;
         }
         if (this.draggingDiv === 2) {
             this.rightW = Math.max(210, Math.min(500, Math.round((this.rect.x + this.rect.w - x) / Theme.scale)));
-            window.SetProperty("AmberStudio.RightW", this.rightW);
+            window.SetProperty("Zeotrope.RightW", this.rightW);
             window.SetCursor(32644);
             return true;
         }

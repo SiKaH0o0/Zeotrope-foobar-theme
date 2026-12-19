@@ -1,7 +1,7 @@
 ﻿"use strict";
 
 // ============================================================================
-// Amber Studio - Morphing Seekbar & Multi-Style Waveform (HiDPI-aware)
+// Zeotrope - Morphing Seekbar & Multi-Style Waveform (HiDPI-aware)
 // Default style "morph":
 //   Resting: thin horizontal line + solid orange dot + bottom left/right times
 //   Hover/Drag (after 90ms debounce): upward single-direction rounded waveform
@@ -40,7 +40,7 @@ const WaveformBar = {
     waveProgress: 0,
 
     init() {
-        const saved = window.GetProperty("AmberStudio.SeekbarStyleV2", "morph");
+        const saved = window.GetProperty("Zeotrope.SeekbarStyle", "morph");
         if (saved === "morph" || saved === "soundcloud" || saved === "aimp" || saved === "capsule" || saved === "thin") {
             this.style = saved;
         } else {
@@ -50,7 +50,7 @@ const WaveformBar = {
 
     setStyle(st) {
         this.style = st;
-        window.SetProperty("AmberStudio.SeekbarStyleV2", st);
+        window.SetProperty("Zeotrope.SeekbarStyle", st);
         window.Repaint();
     },
 

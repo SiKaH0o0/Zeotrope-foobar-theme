@@ -118,6 +118,7 @@ function on_mouse_lbtn_up(x, y, mask) {
 
 function on_mouse_leave() {
     HeaderBar.hoverId = null;
+    HeaderBar.updateTooltip("");
     WaveformBar.onMouseLeave();
     BodyView.hoverLeftIdx = -1;
     BodyView.hoverAlbumKey = null;

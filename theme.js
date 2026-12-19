@@ -1,7 +1,7 @@
 ﻿"use strict";
 
 // ============================================================================
-// Amber Studio - Theme Palettes, HiDPI Scaling, Fonts, and Vector Icons
+// Zeotrope - Theme Palettes, HiDPI Scaling, i18n, Fonts, and Vector Icons
 // Light mode: AIMP-inspired clean white + warm orange
 // Dark mode:  MusicBee-inspired deep charcoal + warm amber-orange
 // ============================================================================
@@ -169,7 +169,18 @@ const I18N = {
         menuToggleStatusBar: "Show / Hide Native Status Bar",
         menuToggleStatusPane: "Show / Hide Native Status Pane",
         menuPrefs: "foobar2000 Preferences",
-        menuReload: "Reload Theme Script"
+        menuReload: "Reload Theme Script",
+        tipTheme: "Toggle Light / Dark Theme",
+        tipMin: "Minimize",
+        tipMax: "Maximize / Restore",
+        tipClose: "Close",
+        tipPlay: "Play / Pause",
+        tipStop: "Stop",
+        tipPrev: "Previous Track",
+        tipNext: "Next Track",
+        tipRepeat: "Cycle Repeat Mode",
+        tipShuffle: "Toggle Shuffle",
+        tipSac: "Stop After Current"
     },
     zh: {
         idleHint: "双击专辑封面或右侧曲目开始播放",
@@ -213,7 +224,18 @@ const I18N = {
         menuToggleStatusBar: "显示 / 隐藏原生状态栏 (Show status bar)",
         menuToggleStatusPane: "显示 / 隐藏原生状态面板 (Show status pane)",
         menuPrefs: "foobar2000 偏好设置 (Preferences)",
-        menuReload: "重新加载主题脚本 (Reload)"
+        menuReload: "重新加载主题脚本 (Reload)",
+        tipTheme: "切换浅色 / 深色主题",
+        tipMin: "最小化",
+        tipMax: "最大化 / 还原",
+        tipClose: "关闭",
+        tipPlay: "播放 / 暂停",
+        tipStop: "停止",
+        tipPrev: "上一曲",
+        tipNext: "下一曲",
+        tipRepeat: "切换循环模式",
+        tipShuffle: "切换随机播放",
+        tipSac: "当前曲目后停止"
     }
 };
 
@@ -227,31 +249,41 @@ const Theme = {
     fonts: {},
 
     init() {
-        const saved = window.GetProperty("AmberStudio.ThemeMode", "light");
+        const saved = window.GetProperty("Zeotrope.ThemeMode", "light");
         this.setMode(saved === "dark" ? "dark" : "light", false);
-        const savedLang = window.GetProperty("AmberStudio.Lang", "en");
+        const savedLang = window.GetProperty("Zeotrope.Lang", "en");
         this.lang = (savedLang === "zh") ? "zh" : "en";
         this.dpiScale = (typeof window.DPI === "number" && window.DPI > 0) ? (window.DPI / 96) : 1;
-        const z = parseFloat(window.GetProperty("AmberStudio.UserZoom", "1.0"));
+        const z = parseFloat(window.GetProperty("Zeotrope.UserZoom", "1.0"));
         this.userZoom = (isFinite(z) && z >= 0.7 && z <= 2.0) ? z : 1.0;
         this.rebuildScale();
     },
 
     setLang(lang) {
         this.lang = (lang === "zh") ? "zh" : "en";
-        window.SetProperty("AmberStudio.Lang", this.lang);
+        window.SetProperty("Zeotrope.Lang", this.lang);
         this.rebuildScale();
     },
 
     setUserZoom(z) {
         this.userZoom = Math.max(0.7, Math.min(2.0, z));
-        window.SetProperty("AmberStudio.UserZoom", String(this.userZoom));
+        window.SetProperty("Zeotrope.UserZoom", String(this.userZoom));
         this.rebuildScale();
+    },
+
+    pickFontFamily() {
+        if (this.lang === "zh") {
+            try {
+                if (utils.CheckFont("Microsoft YaHei UI", 1)) return "Microsoft YaHei UI";
+                if (utils.CheckFont("Microsoft YaHei", 1)) return "Microsoft YaHei";
+            } catch (e) {}
+        }
+        return "Segoe UI";
     },
 
     rebuildScale() {
         this.scale = this.dpiScale * this.userZoom;
-        const fam = (this.lang === "zh") ? "Microsoft YaHei UI" : "Segoe UI";
+        const fam = this.pickFontFamily();
         const numFam = "Segoe UI";
         const fs = (px) => Math.max(9, Math.round(px * this.scale));
         this.fonts = {
@@ -274,7 +306,7 @@ const Theme = {
         this.mode = mode === "dark" ? "dark" : "light";
         this.c = THEMES[this.mode];
         if (save) {
-            window.SetProperty("AmberStudio.ThemeMode", this.mode);
+            window.SetProperty("Zeotrope.ThemeMode", this.mode);
         }
     },
 

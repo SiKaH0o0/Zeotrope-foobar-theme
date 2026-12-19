@@ -13,6 +13,19 @@ const HeaderBar = {
     buttons: [],
     coverRect: { x: 0, y: 0, w: 0, h: 0 },
     hoverId: null,
+    tooltip: null,
+
+    updateTooltip(text) {
+        if (!this.tooltip) {
+            try { this.tooltip = window.CreateTooltip("Segoe UI", 12, 0); } catch (e) { return; }
+        }
+        if (text) {
+            if (this.tooltip.Text !== text) this.tooltip.Text = text;
+            this.tooltip.Activate();
+        } else {
+            this.tooltip.Deactivate();
+        }
+    },
     nowPlayingMeta: {
         title: "Zeotrope",
         artist: "",
@@ -75,10 +88,10 @@ const HeaderBar = {
         const minX = maxX - winBtnW;
         const themeX = minX - winBtnW - S(8);
 
-        addBtn("theme", themeX, winY, winBtnW, winBtnH, "切换明暗主题");
-        addBtn("win_close", closeX, winY, winBtnW, winBtnH, "关闭");
-        addBtn("win_max", maxX, winY, winBtnW, winBtnH, "最大化 / 还原");
-        addBtn("win_min", minX, winY, winBtnW, winBtnH, "最小化");
+        addBtn("theme", themeX, winY, winBtnW, winBtnH, T("tipTheme"));
+        addBtn("win_close", closeX, winY, winBtnW, winBtnH, T("tipClose"));
+        addBtn("win_max", maxX, winY, winBtnW, winBtnH, T("tipMax"));
+        addBtn("win_min", minX, winY, winBtnW, winBtnH, T("tipMin"));
 
         // Icon-only Sun / Moon theme toggle
         const isDark = Theme.mode === "dark";
@@ -148,7 +161,7 @@ const HeaderBar = {
 
         // Big Play/Pause Circle (center)
         const playR = S(23);
-        addBtn("play", midX - playR, ctrlMidY - playR, playR * 2, playR * 2, "播放 / 暂停");
+        addBtn("play", midX - playR, ctrlMidY - playR, playR * 2, playR * 2, T("tipPlay"));
         const playHover = this.hoverId === "play";
         gr.SetSmoothingMode(4);
         if (playHover) {
@@ -164,12 +177,12 @@ const HeaderBar = {
 
         // Left side of Play: Prev (-62), Stop (-114), Repeat (-166)
         const prevX = midX - S(62);
-        addBtn("prev", prevX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, "上一曲");
+        addBtn("prev", prevX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, T("tipPrev"));
         if (this.hoverId === "prev") gr.FillEllipse(prevX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, c.bgHover);
         Icons.drawPrev(gr, prevX, ctrlMidY, Sf(9), this.hoverId === "prev" ? c.accent : c.iconMain);
 
         const stopX = midX - S(114);
-        addBtn("stop", stopX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, "停止");
+        addBtn("stop", stopX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, T("tipStop"));
         if (this.hoverId === "stop") gr.FillEllipse(stopX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, c.bgHover);
         Icons.drawStop(gr, stopX, ctrlMidY, Sf(8.5), this.hoverId === "stop" ? c.accent : c.iconMain);
 
@@ -179,7 +192,7 @@ const HeaderBar = {
         const isSac = fb.StopAfterCurrent;
 
         const repX = midX - S(166);
-        addBtn("repeat", repX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, "循环播放");
+        addBtn("repeat", repX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, T("tipRepeat"));
         if (this.hoverId === "repeat") gr.FillEllipse(repX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, c.bgHover);
         Icons.drawRepeat(gr, repX, ctrlMidY, Sf(8.5), (isRepeat || this.hoverId === "repeat") ? c.accent : c.iconMuted);
         if (order === 2) {
@@ -188,17 +201,17 @@ const HeaderBar = {
 
         // Right side of Play: Next (+62), Shuffle (+114), SAC (+166) — exact mirror spacing!
         const nextX = midX + S(62);
-        addBtn("next", nextX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, "下一曲");
+        addBtn("next", nextX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, T("tipNext"));
         if (this.hoverId === "next") gr.FillEllipse(nextX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, c.bgHover);
         Icons.drawNext(gr, nextX, ctrlMidY, Sf(9), this.hoverId === "next" ? c.accent : c.iconMain);
 
         const shufX = midX + S(114);
-        addBtn("shuffle", shufX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, "随机播放");
+        addBtn("shuffle", shufX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, T("tipShuffle"));
         if (this.hoverId === "shuffle") gr.FillEllipse(shufX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, c.bgHover);
         Icons.drawShuffle(gr, shufX, ctrlMidY, Sf(8.5), (isShuffle || this.hoverId === "shuffle") ? c.accent : c.iconMuted);
 
         const sacX = midX + S(166);
-        addBtn("sac", sacX - S(22), ctrlMidY - S(14), S(44), S(28), "当前曲目后停止");
+        addBtn("sac", sacX - S(22), ctrlMidY - S(14), S(44), S(28), T("tipSac"));
         if (this.hoverId === "sac") gr.FillRoundRect(sacX - S(22), ctrlMidY - S(14), S(44), S(28), S(14), S(14), c.bgHover);
         gr.GdiDrawText("SAC", Theme.fonts.smallBold, (isSac || this.hoverId === "sac") ? c.accent : c.iconMuted, sacX - S(22), ctrlMidY - S(14), S(44), S(28), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     },
@@ -339,16 +352,19 @@ const HeaderBar = {
 
     onMouseMove(x, y) {
         let nextHover = null;
+        let tipText = "";
         if (this.inHeaderOrCtrl(x, y)) {
             for (const b of this.buttons) {
                 if (pointInRect(x, y, b)) {
                     nextHover = b.id;
+                    tipText = b.tooltip || "";
                     break;
                 }
             }
         }
         if (nextHover !== this.hoverId) {
             this.hoverId = nextHover;
+            this.updateTooltip(tipText);
             return true;
         }
         return false;
