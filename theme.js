@@ -155,6 +155,7 @@ const Theme = {
         const numFam = "Segoe UI";
         const fs = (px) => Math.max(9, Math.round(px * this.scale));
         this.fonts = {
+            titleXl: gdi.Font(fam, fs(18), 1),
             titleLg: gdi.Font(fam, fs(15), 1),
             titleMd: gdi.Font(fam, fs(13), 1),
             body: gdi.Font(fam, fs(12), 0),

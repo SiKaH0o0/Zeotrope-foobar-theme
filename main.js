@@ -23,8 +23,8 @@ include(THEME_ROOT + "ui_bottom.js");
 window.DlgCode = 0x0004 | 0x0080; // DLGC_WANTALLKEYS | DLGC_WANTCHARS
 
 const LAYOUT = {
-    headerH: 88,
-    ctrlH: 46,
+    headerH: 112,
+    ctrlH: 58,
     bottomH: 34
 };
 

@@ -278,15 +278,13 @@ const WaveformBar = {
     },
 
     getBaseY() {
-        // Inside the spacious top header slot, baseline sits near the lower-middle
-        // so the upward 28px waveform + 22px floating capsule fit comfortably inside the header with zero clipping!
-        return this.rect.y + this.rect.h - S(24);
+        return this.rect.y + this.rect.h - S(28);
     },
 
     getHotRect() {
         if (this.style === "morph") {
             const baseY = this.getBaseY();
-            const halfHot = S(12); // 24px vertical trigger hot zone
+            const halfHot = S(14); // 28px vertical trigger hot zone
             return {
                 x: this.rect.x,
                 y: baseY - halfHot,
@@ -336,21 +334,21 @@ const WaveformBar = {
         const innerW = Math.max(S(40), w - padX * 2);
 
         const baseY = this.getBaseY(); // Fixed baseline track Y inside header slot (never moves!)
-        const trackH = Math.max(3, S(3.5));
+        const trackH = Math.max(3, S(4.5));
         const trackTop = Math.round(baseY - trackH / 2);
-        const dotR = Sf(5.5); // 11px diameter solid orange dot
+        const dotR = Sf(7); // 14px diameter solid orange dot
         const playedX = innerX + innerW * progress;
 
         const uiEase = this.easeOutCubic(this.uiProgress);
         const waveEase = this.easeOutCubic(this.waveProgress);
-        const maxWaveH = S(28); // 24-32px peak height
+        const maxWaveH = S(36); // Enlarged peak height fitting comfortably in 112px header
 
         // 1. Upward single-direction rounded waveform bars (interactive state only, NO reflection, NO hover preview color)
         let currentWavePeak = 0;
         if (waveEase > 0.01 && this.hasWaveformData()) {
-            const stepPx = Math.max(3, S(4));
-            const barW = Math.max(2, S(2.4));
-            const barRad = Sf(1.1);
+            const stepPx = Math.max(3, S(4.8));
+            const barW = Math.max(2, S(3));
+            const barRad = Sf(1.4);
             const totalBars = Math.floor(innerW / stepPx);
             const totalPts = this.waveform.length;
 
@@ -393,28 +391,28 @@ const WaveformBar = {
         const restAlpha = Math.round(255 * (1 - uiEase));
         if (restAlpha > 4) {
             const timeCol = withAlpha(c.textMuted, restAlpha);
-            const timeY = baseY + S(5);
-            const timeH = S(15);
-            const timeW = S(80);
-            gr.GdiDrawText(leftTime, Theme.fonts.tiny, timeCol, innerX, timeY, timeW, timeH, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-            gr.GdiDrawText(rightTime, Theme.fonts.tiny, timeCol, innerX + innerW - timeW, timeY, timeW, timeH, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+            const timeY = baseY + S(7);
+            const timeH = S(17);
+            const timeW = S(90);
+            gr.GdiDrawText(leftTime, Theme.fonts.small, timeCol, innerX, timeY, timeW, timeH, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+            gr.GdiDrawText(rightTime, Theme.fonts.small, timeCol, innerX + innerW - timeW, timeY, timeW, timeH, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
         }
 
         // 5. Interactive floating orange time capsule with downward pointer triangle (fade in + float up)
         const pillAlpha = Math.round(255 * uiEase);
         if (pillAlpha > 4) {
             const pillText = `${leftTime} / ${rightTime}`;
-            const textW = gr.CalcTextWidth(pillText, Theme.fonts.tinyBold, true);
-            const pillW = Math.max(S(78), textW + S(18));
-            const pillH = S(22);
-            const triH = S(5);
-            const triHalfW = S(4.5);
+            const textW = gr.CalcTextWidth(pillText, Theme.fonts.smallBold, true);
+            const pillW = Math.max(S(92), textW + S(22));
+            const pillH = S(26);
+            const triH = S(6);
+            const triHalfW = S(5.5);
 
             // Clamp capsule body strictly within [innerX, innerX + innerW - pillW] to prevent edge clipping
             const pillX = Math.max(innerX, Math.min(innerX + innerW - pillW, Math.round(playedX - pillW / 2)));
 
-            // Float 5px above highest wave peak (or above baseline dot when no waveform data yet)
-            const waveClearance = (currentWavePeak > 0) ? (currentWavePeak + S(5)) : S(12);
+            // Float 6px above highest wave peak (or above baseline dot when no waveform data yet)
+            const waveClearance = (currentWavePeak > 0) ? (currentWavePeak + S(6)) : S(14);
             const floatOffset = Math.round(S(6) * (1 - uiEase));
             const pillY = Math.max(S(2), Math.round(baseY - waveClearance - triH - pillH + floatOffset));
 
@@ -433,7 +431,7 @@ const WaveformBar = {
                 tipX, triTopY + triH
             ]);
 
-            gr.GdiDrawText(pillText, Theme.fonts.tinyBold, fgCol, pillX, pillY, pillW, pillH, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            gr.GdiDrawText(pillText, Theme.fonts.smallBold, fgCol, pillX, pillY, pillW, pillH, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         }
     },
 

@@ -89,15 +89,15 @@ const HeaderBar = {
         if (closeHover) gr.FillSolidRect(closeX, winY, winBtnW, winBtnH, RGB(232, 17, 35));
         Icons.drawClose(gr, closeX + winBtnW / 2, winY + winBtnH / 2, Sf(4.6), closeHover ? RGB(255, 255, 255) : c.iconMain);
 
-        // --- LEFT: Album Cover + Track Info ---
-        const pad = S(14);
-        const coverSize = Math.min(S(64), headerH - S(16));
+        // --- LEFT: Album Cover + Track Info (enlarged) ---
+        const pad = S(16);
+        const coverSize = Math.min(S(84), headerH - S(20));
         const cx = x + pad;
         const cy = y + Math.floor((headerH - coverSize) / 2);
         this.coverRect = { x: cx, y: cy, w: coverSize, h: coverSize };
 
         const artImg = this.nowPlayingMeta.handle
-            ? ArtCache.get(this.nowPlayingMeta.artKey, this.nowPlayingMeta.handle, Math.max(180, coverSize * 2))
+            ? ArtCache.get(this.nowPlayingMeta.artKey, this.nowPlayingMeta.handle, Math.max(220, coverSize * 2))
             : null;
         if (artImg) {
             gr.SetInterpolationMode(7);
@@ -108,108 +108,106 @@ const HeaderBar = {
             gr.DrawRect(cx, cy, coverSize, coverSize, 1, c.border);
         }
 
-        const leftBlockW = Math.min(S(290), Math.max(S(210), Math.floor(w * 0.24)));
-        const infoX = cx + coverSize + S(12);
-        const infoW = Math.max(S(90), leftBlockW - coverSize - S(26));
+        const leftBlockW = Math.min(S(350), Math.max(S(250), Math.floor(w * 0.26)));
+        const infoX = cx + coverSize + S(14);
+        const infoW = Math.max(S(100), leftBlockW - coverSize - S(30));
 
         const m = this.nowPlayingMeta;
-        gr.GdiDrawText(m.title, Theme.fonts.titleLg, c.text, infoX, cy - S(2), infoW, S(21), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-        gr.GdiDrawText(m.artist, Theme.fonts.small, c.textSecondary, infoX, cy + S(19), infoW, S(16), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-        gr.GdiDrawText(m.album, Theme.fonts.small, c.textMuted, infoX, cy + S(35), infoW, S(15), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+        gr.GdiDrawText(m.title, Theme.fonts.titleXl, c.text, infoX, cy + S(2), infoW, S(26), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+        gr.GdiDrawText(m.artist, Theme.fonts.body, c.textSecondary, infoX, cy + S(29), infoW, S(19), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+        gr.GdiDrawText(m.album, Theme.fonts.body, c.textMuted, infoX, cy + S(48), infoW, S(18), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
         if (m.specs) {
-            gr.GdiDrawText(m.specs, Theme.fonts.tiny, c.textMuted, infoX, cy + S(50), infoW, S(14), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+            gr.GdiDrawText(m.specs, Theme.fonts.small, c.textMuted, infoX, cy + S(67), infoW, S(16), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
         }
 
-        // --- RIGHT (Row 2 ControlStrip right-aligned, vertically centered with transport controls!): Theme Toggle + Menu ---
-        const rightEnd = x + w - S(16);
+        // --- RIGHT (Row 2 ControlStrip right-aligned, enlarged & vertically centered with transport controls) ---
+        const rightEnd = x + w - S(18);
         const ctrlMidY = y + headerH + Math.floor(ctrlH / 2);
 
-        const menuR = S(14);
+        const menuR = S(18);
         const menuX = rightEnd - menuR;
         addBtn("menu", menuX - menuR, ctrlMidY - menuR, menuR * 2, menuR * 2, "菜单 / 设置");
-        if (this.hoverId === "menu") gr.FillRoundRect(menuX - menuR, ctrlMidY - menuR, menuR * 2, menuR * 2, S(6), S(6), c.bgHover);
-        Icons.drawMenu(gr, menuX, ctrlMidY, Sf(6.5), this.hoverId === "menu" ? c.accent : c.iconMain);
+        if (this.hoverId === "menu") gr.FillRoundRect(menuX - menuR, ctrlMidY - menuR, menuR * 2, menuR * 2, S(7), S(7), c.bgHover);
+        Icons.drawMenu(gr, menuX, ctrlMidY, Sf(8.2), this.hoverId === "menu" ? c.accent : c.iconMain);
 
-        const themeBtnW = S(64);
-        const themeBtnH = S(26);
-        const themeBtnX = menuX - S(22) - themeBtnW;
+        const themeBtnW = S(78);
+        const themeBtnH = S(32);
+        const themeBtnX = menuX - S(26) - themeBtnW;
         const themeBtnY = ctrlMidY - Math.floor(themeBtnH / 2);
         addBtn("theme", themeBtnX, themeBtnY, themeBtnW, themeBtnH, "切换明暗主题");
         const isDark = Theme.mode === "dark";
         const themeHover = this.hoverId === "theme";
         gr.SetSmoothingMode(4);
         gr.FillRoundRect(themeBtnX, themeBtnY, themeBtnW, themeBtnH, themeBtnH / 2, themeBtnH / 2, themeHover ? c.accentSoft : c.bgSubtle);
-        gr.DrawRoundRect(themeBtnX, themeBtnY, themeBtnW, themeBtnH, themeBtnH / 2, themeBtnH / 2, Sf(1), themeHover ? c.accent : c.borderStrong);
-        Icons.drawSunMoon(gr, themeBtnX + S(14), ctrlMidY, Sf(6.2), isDark, themeHover ? c.accent : c.iconMain);
-        gr.GdiDrawText(isDark ? "浅色" : "深色", Theme.fonts.tiny, themeHover ? c.accentText : c.textSecondary, themeBtnX + S(25), themeBtnY, S(34), themeBtnH, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        gr.DrawRoundRect(themeBtnX, themeBtnY, themeBtnW, themeBtnH, themeBtnH / 2, themeBtnH / 2, Sf(1.2), themeHover ? c.accent : c.borderStrong);
+        Icons.drawSunMoon(gr, themeBtnX + S(17), ctrlMidY, Sf(7.6), isDark, themeHover ? c.accent : c.iconMain);
+        gr.GdiDrawText(isDark ? "浅色" : "深色", Theme.fonts.small, themeHover ? c.accentText : c.textSecondary, themeBtnX + S(31), themeBtnY, S(42), themeBtnH, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
         // --- CENTER OF ROW 1: Reserved slot for Morphing Progress / Waveform Bar ---
-        // Generous horizontal span between Left Track Info and Right Window Controls!
-        const waveSlotX = x + leftBlockW + S(12);
+        const waveSlotX = x + leftBlockW + S(14);
         const rightReserve = winBtnW * 3 + S(18);
-        const waveSlotW = Math.max(S(200), w - leftBlockW - rightReserve - S(24));
+        const waveSlotW = Math.max(S(200), w - leftBlockW - rightReserve - S(28));
         this.waveSlotRect = { x: waveSlotX, y: y, w: waveSlotW, h: headerH };
 
-        // --- ROW 2 (ControlStrip): Centered Symmetric Transport Controls ---
-        // Layout: [Repeat]  [Prev]  [Stop]  (( Play/Pause ))  [Next]  [Shuffle]  [SAC]
+        // --- ROW 2 (ControlStrip): Centered Symmetric Transport Controls (enlarged) ---
         const midX = x + Math.floor(w / 2);
-        const sbR = S(15);
+        const sbR = S(20);
 
         // Big Play/Pause Circle (center)
-        const playR = S(18);
+        const playR = S(23);
         addBtn("play", midX - playR, ctrlMidY - playR, playR * 2, playR * 2, "播放 / 暂停");
         const playHover = this.hoverId === "play";
         gr.SetSmoothingMode(4);
         if (playHover) {
             gr.FillEllipse(midX - playR, ctrlMidY - playR, playR * 2, playR * 2, c.accentSoft);
         }
-        gr.DrawEllipse(midX - playR, ctrlMidY - playR, playR * 2, playR * 2, Sf(1.8), playHover ? c.accent : c.playCircleStroke);
+        gr.DrawEllipse(midX - playR, ctrlMidY - playR, playR * 2, playR * 2, Sf(2.2), playHover ? c.accent : c.playCircleStroke);
         const playCol = playHover ? c.accent : c.iconMain;
         if (fb.IsPlaying && !fb.IsPaused) {
-            Icons.drawPause(gr, midX, ctrlMidY, Sf(8), playCol);
+            Icons.drawPause(gr, midX, ctrlMidY, Sf(10.5), playCol);
         } else {
-            Icons.drawPlay(gr, midX, ctrlMidY, Sf(8), playCol);
+            Icons.drawPlay(gr, midX, ctrlMidY, Sf(10.5), playCol);
         }
 
-        // Left side of Play: Prev (-48), Stop (-88), Repeat (-128)
-        const prevX = midX - S(48);
+        // Left side of Play: Prev (-62), Stop (-114), Repeat (-166)
+        const prevX = midX - S(62);
         addBtn("prev", prevX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, "上一曲");
         if (this.hoverId === "prev") gr.FillEllipse(prevX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, c.bgHover);
-        Icons.drawPrev(gr, prevX, ctrlMidY, Sf(7), this.hoverId === "prev" ? c.accent : c.iconMain);
+        Icons.drawPrev(gr, prevX, ctrlMidY, Sf(9), this.hoverId === "prev" ? c.accent : c.iconMain);
 
-        const stopX = midX - S(88);
+        const stopX = midX - S(114);
         addBtn("stop", stopX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, "停止");
         if (this.hoverId === "stop") gr.FillEllipse(stopX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, c.bgHover);
-        Icons.drawStop(gr, stopX, ctrlMidY, Sf(6.5), this.hoverId === "stop" ? c.accent : c.iconMain);
+        Icons.drawStop(gr, stopX, ctrlMidY, Sf(8.5), this.hoverId === "stop" ? c.accent : c.iconMain);
 
         const order = plman.PlaybackOrder;
         const isRepeat = (order === 1 || order === 2);
         const isShuffle = (order === 3 || order === 4 || order === 5 || order === 6);
         const isSac = fb.StopAfterCurrent;
 
-        const repX = midX - S(128);
+        const repX = midX - S(166);
         addBtn("repeat", repX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, "循环播放");
         if (this.hoverId === "repeat") gr.FillEllipse(repX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, c.bgHover);
-        Icons.drawRepeat(gr, repX, ctrlMidY, Sf(6.5), (isRepeat || this.hoverId === "repeat") ? c.accent : c.iconMuted);
+        Icons.drawRepeat(gr, repX, ctrlMidY, Sf(8.5), (isRepeat || this.hoverId === "repeat") ? c.accent : c.iconMuted);
         if (order === 2) {
-            gr.GdiDrawText("1", Theme.fonts.tinyBold, c.accent, repX - S(5), ctrlMidY - S(6), S(10), S(12), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            gr.GdiDrawText("1", Theme.fonts.tinyBold, c.accent, repX - S(6), ctrlMidY - S(7), S(12), S(14), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         }
 
-        // Right side of Play: Next (+48), Shuffle (+88), SAC (+128) — exact mirror spacing!
-        const nextX = midX + S(48);
+        // Right side of Play: Next (+62), Shuffle (+114), SAC (+166) — exact mirror spacing!
+        const nextX = midX + S(62);
         addBtn("next", nextX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, "下一曲");
         if (this.hoverId === "next") gr.FillEllipse(nextX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, c.bgHover);
-        Icons.drawNext(gr, nextX, ctrlMidY, Sf(7), this.hoverId === "next" ? c.accent : c.iconMain);
+        Icons.drawNext(gr, nextX, ctrlMidY, Sf(9), this.hoverId === "next" ? c.accent : c.iconMain);
 
-        const shufX = midX + S(88);
+        const shufX = midX + S(114);
         addBtn("shuffle", shufX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, "随机播放");
         if (this.hoverId === "shuffle") gr.FillEllipse(shufX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, c.bgHover);
-        Icons.drawShuffle(gr, shufX, ctrlMidY, Sf(6.5), (isShuffle || this.hoverId === "shuffle") ? c.accent : c.iconMuted);
+        Icons.drawShuffle(gr, shufX, ctrlMidY, Sf(8.5), (isShuffle || this.hoverId === "shuffle") ? c.accent : c.iconMuted);
 
-        const sacX = midX + S(128);
-        addBtn("sac", sacX - S(18), ctrlMidY - S(12), S(36), S(24), "当前曲目后停止");
-        if (this.hoverId === "sac") gr.FillRoundRect(sacX - S(18), ctrlMidY - S(12), S(36), S(24), S(12), S(12), c.bgHover);
-        gr.GdiDrawText("SAC", Theme.fonts.tinyBold, (isSac || this.hoverId === "sac") ? c.accent : c.iconMuted, sacX - S(18), ctrlMidY - S(12), S(36), S(24), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        const sacX = midX + S(166);
+        addBtn("sac", sacX - S(22), ctrlMidY - S(14), S(44), S(28), "当前曲目后停止");
+        if (this.hoverId === "sac") gr.FillRoundRect(sacX - S(22), ctrlMidY - S(14), S(44), S(28), S(14), S(14), c.bgHover);
+        gr.GdiDrawText("SAC", Theme.fonts.smallBold, (isSac || this.hoverId === "sac") ? c.accent : c.iconMuted, sacX - S(22), ctrlMidY - S(14), S(44), S(28), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     },
 
     openAppMenu(x, y) {
