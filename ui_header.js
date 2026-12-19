@@ -237,6 +237,8 @@ const HeaderBar = {
         zoomSub.AppendTo(menu, 16, "界面缩放比例");
         menu.AppendMenuItem(0, 5, "刷新媒体库索引");
         menu.AppendMenuSeparator();
+        menu.AppendMenuItem(0, 8, "显示 / 隐藏原生工具栏 (View/Show toolbars)");
+        menu.AppendMenuItem(0, 9, "显示 / 隐藏原生状态栏 (View/Show status bar)");
         menu.AppendMenuItem(0, 6, "foobar2000 偏好设置 (Preferences)");
         menu.AppendMenuItem(0, 7, "重新加载主题脚本 (Reload)");
 
@@ -249,6 +251,8 @@ const HeaderBar = {
             case 5: Library.rebuild(); PlaylistState.rebuild(); window.Repaint(); break;
             case 6: fb.RunMainMenuCommand("File/Preferences"); break;
             case 7: window.Reload(); break;
+            case 8: fb.RunMainMenuCommand("View/Show toolbars"); break;
+            case 9: fb.RunMainMenuCommand("View/Show status bar"); break;
             case 101: Theme.setUserZoom(0.85); window.Repaint(); break;
             case 102: Theme.setUserZoom(1.0); window.Repaint(); break;
             case 103: Theme.setUserZoom(1.15); window.Repaint(); break;
