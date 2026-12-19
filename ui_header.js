@@ -27,8 +27,8 @@ const HeaderBar = {
         if (!h) {
             this.nowPlayingMeta = {
                 title: "Amber Studio",
-                artist: "foobar2000 v2",
-                album: T("idleHint"),
+                artist: "",
+                album: "",
                 specs: "",
                 artKey: "",
                 handle: null
@@ -125,11 +125,13 @@ const HeaderBar = {
         const infoW = Math.max(S(100), leftBlockW - coverSize - S(30));
 
         const m = this.nowPlayingMeta;
-        gr.GdiDrawText(m.title, Theme.fonts.titleXl, c.text, infoX, cy + S(2), infoW, S(26), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-        gr.GdiDrawText(m.artist, Theme.fonts.body, c.textSecondary, infoX, cy + S(29), infoW, S(19), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-        gr.GdiDrawText(m.album, Theme.fonts.body, c.textMuted, infoX, cy + S(48), infoW, S(18), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-        if (m.specs) {
-            gr.GdiDrawText(m.specs, Theme.fonts.small, c.textMuted, infoX, cy + S(67), infoW, S(16), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+        if (!m.handle) {
+            gr.GdiDrawText(m.title, Theme.fonts.titleXl, c.text, infoX, cy, infoW, coverSize, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+        } else {
+            gr.GdiDrawText(m.title, Theme.fonts.titleXl, c.text, infoX, cy + S(2), infoW, S(26), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+            if (m.artist) gr.GdiDrawText(m.artist, Theme.fonts.body, c.textSecondary, infoX, cy + S(29), infoW, S(19), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+            if (m.album) gr.GdiDrawText(m.album, Theme.fonts.body, c.textMuted, infoX, cy + S(48), infoW, S(18), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+            if (m.specs) gr.GdiDrawText(m.specs, Theme.fonts.small, c.textMuted, infoX, cy + S(67), infoW, S(16), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
         }
 
         // --- RIGHT (Row 2 ControlStrip right-aligned): Menu icon only ---

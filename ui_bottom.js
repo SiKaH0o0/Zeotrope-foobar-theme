@@ -63,9 +63,17 @@ const BottomBar = {
         gr.FillSolidRect(x, y, w, h, c.bottomBg);
         gr.DrawLine(x, y, x + w, y, 1, c.bottomBorder);
 
-        const inW = Math.min(S(290), Math.max(S(160), Math.floor(w * 0.28)));
+        // Left action buttons: + Import & Settings
+        this.addBtnRect = { x: x + S(10), y: y + S(4), w: S(74), h: h - S(8) };
+        gr.GdiDrawText(T("btnImport"), Theme.fonts.small, c.bottomText, this.addBtnRect.x, this.addBtnRect.y, this.addBtnRect.w, this.addBtnRect.h, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+
+        this.prefBtnRect = { x: this.addBtnRect.x + this.addBtnRect.w + S(6), y: y + S(4), w: S(66), h: h - S(8) };
+        gr.GdiDrawText(T("btnSettings"), Theme.fonts.small, c.bottomText, this.prefBtnRect.x, this.prefBtnRect.y, this.prefBtnRect.w, this.prefBtnRect.h, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+
+        // Right Quick Search box
+        const inW = Math.min(S(290), Math.max(S(160), Math.floor(w * 0.26)));
         const inH = h - S(10);
-        const inX = x + S(10);
+        const inX = x + w - inW - S(10);
         const inY = y + S(5);
         this.inputRect = { x: inX, y: inY, w: inW, h: inH };
 
@@ -108,18 +116,12 @@ const BottomBar = {
             this.clearRect = null;
         }
 
+        // Center stats
         const stats = `${Library.allTracks.length} ${T("tracksUnit")}  ·  ${formatTime(Library.totalDuration)}` +
             (Library.totalBytes > 0 ? `  ·  ${formatBytes(Library.totalBytes)}` : "");
-        const statsX = inX + inW + S(16);
-        const rightAreaW = S(165);
-        const statsW = Math.max(S(60), w - (statsX - x) - rightAreaW);
-        gr.GdiDrawText(stats, Theme.fonts.small, c.bottomText, statsX, y, statsW, h, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-
-        this.prefBtnRect = { x: x + w - S(72), y: y + S(4), w: S(62), h: h - S(8) };
-        gr.GdiDrawText(T("btnSettings"), Theme.fonts.small, c.bottomText, this.prefBtnRect.x, this.prefBtnRect.y, this.prefBtnRect.w, this.prefBtnRect.h, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-
-        this.addBtnRect = { x: x + w - S(148), y: y + S(4), w: S(72), h: h - S(8) };
-        gr.GdiDrawText(T("btnImport"), Theme.fonts.small, c.bottomText, this.addBtnRect.x, this.addBtnRect.y, this.addBtnRect.w, this.addBtnRect.h, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        const leftEnd = this.prefBtnRect.x + this.prefBtnRect.w + S(12);
+        const statsW = Math.max(S(60), inX - leftEnd - S(12));
+        gr.GdiDrawText(stats, Theme.fonts.small, c.bottomText, leftEnd, y, statsW, h, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
     },
 
     onMouseDown(x, y) {
