@@ -1,0 +1,277 @@
+﻿"use strict";
+
+// ============================================================================
+// Amber Studio for foobar2000 (JSplitter v4.4+ x64)
+// AIMP-inspired Light/Warm-Orange UI + MusicBee-inspired Dark Mode & Drawer
+// ============================================================================
+
+window.DefineScript("Amber Studio", {
+    author: "Antigravity Custom UI",
+    version: "1.0.0",
+    features: { grab_focus: true, drag_n_drop: false }
+});
+
+const THEME_ROOT = fb.ProfilePath + "themes\\amber_studio\\";
+include(THEME_ROOT + "theme.js");
+include(THEME_ROOT + "library.js");
+include(THEME_ROOT + "waveform.js");
+include(THEME_ROOT + "ui_header.js");
+include(THEME_ROOT + "ui_body.js");
+include(THEME_ROOT + "ui_bottom.js");
+
+// Enable keyboard & IME events for Quick Search
+window.DlgCode = 0x0004 | 0x0080; // DLGC_WANTALLKEYS | DLGC_WANTCHARS
+
+const LAYOUT = {
+    headerH: 84,
+    waveH: 56,
+    bottomH: 34
+};
+
+// Frameless window (hide native Windows titlebar while keeping Win11 resize & snap)
+try {
+    if (fb.Window) {
+        fb.Window.FrameStyle = 1; // FrameStyle.NoCaption
+    }
+} catch (e) {}
+
+// Initialize modules
+Theme.init();
+WaveformBar.init();
+BodyView.init();
+Library.rebuild();
+PlaylistState.rebuild();
+HeaderBar.updateNowPlaying();
+
+// ============================================================================
+// JSplitter Callbacks
+// ============================================================================
+
+function on_paint(gr) {
+    const w = window.Width;
+    const h = window.Height;
+    if (w <= 0 || h <= 0) return;
+
+    gr.SetTextRenderingHint(5); // ClearType
+
+    const headerH = S(LAYOUT.headerH);
+    const waveH = WaveformBar.getHeight();
+    const bottomH = S(LAYOUT.bottomH);
+    const bodyY = headerH + waveH;
+    const bodyH = Math.max(0, h - bodyY - bottomH);
+
+    HeaderBar.draw(gr, 0, 0, w, headerH);
+    WaveformBar.draw(gr, 0, headerH, w, waveH);
+    BodyView.draw(gr, 0, bodyY, w, bodyH);
+    BottomBar.draw(gr, 0, h - bottomH, w, bottomH);
+}
+
+function on_size(w, h) {
+    window.Repaint();
+}
+
+function on_mouse_lbtn_down(x, y, mask) {
+    if (BottomBar.onMouseDown(x, y)) return;
+    if (HeaderBar.onMouseDown(x, y)) return;
+    if (WaveformBar.onMouseDown(x, y)) return;
+    if (BodyView.onMouseDown(x, y)) return;
+}
+
+function on_mouse_lbtn_dblclk(x, y, mask) {
+    if (HeaderBar.onDoubleClick(x, y)) return;
+    if (BodyView.onDoubleClick(x, y)) return;
+}
+
+function on_mouse_rbtn_up(x, y, mask) {
+    if (BodyView.onRightClick(x, y)) return true;
+    // Allow Shift+Right-Click to open JSplitter panel settings
+    if (utils.IsKeyPressed(0x10)) return false;
+    HeaderBar.openAppMenu(x, y);
+    return true;
+}
+
+let lastMouseX = 0;
+let lastMouseY = 0;
+
+function on_mouse_move(x, y, mask) {
+    lastMouseX = x;
+    lastMouseY = y;
+    const c1 = HeaderBar.onMouseMove(x, y);
+    const c2 = WaveformBar.onMouseMove(x, y);
+    const c3 = BodyView.onMouseMove(x, y);
+    if (c1 || c2 || c3) window.Repaint();
+}
+
+function on_mouse_lbtn_up(x, y, mask) {
+    const c1 = HeaderBar.onMouseUp();
+    const c2 = WaveformBar.onMouseUp();
+    const c3 = BodyView.onMouseUp();
+    if (c1 || c2 || c3) window.Repaint();
+}
+
+function on_mouse_leave() {
+    HeaderBar.hoverId = null;
+    WaveformBar.hoverX = -1;
+    BodyView.hoverLeftIdx = -1;
+    BodyView.hoverAlbumKey = null;
+    BodyView.hoverDrawerTrack = -1;
+    BodyView.hoverSort = null;
+    BodyView.hoverPlTab = -1;
+    PlaylistState.hoverIndex = -1;
+    window.Repaint();
+}
+
+function on_mouse_wheel(step) {
+    // Use last mouse position tracked via global helper or fallback
+    if (HeaderBar.onWheel(lastMouseX, lastMouseY, step)) {
+        window.Repaint();
+        return;
+    }
+    if (BodyView.onWheel(lastMouseX, lastMouseY, step)) {
+        window.Repaint();
+        return;
+    }
+}
+
+// Keyboard & IME
+function on_key_down(vkey) {
+    if (BottomBar.onKeyDown(vkey)) return;
+    if (vkey === 0x20) { // Spacebar -> Play/Pause when search not focused
+        fb.PlayOrPause();
+        window.Repaint();
+    }
+}
+
+function on_char(code) {
+    BottomBar.onChar(code);
+}
+
+function on_ime_start() {
+    if (!BottomBar.active) return;
+    BottomBar.imeActive = true;
+    BottomBar.imeText = "";
+    window.RepaintRect(BottomBar.rect.x, BottomBar.rect.y, BottomBar.rect.w, BottomBar.rect.h);
+}
+
+function on_ime_update(text, cursor) {
+    if (!BottomBar.active) return;
+    BottomBar.imeActive = true;
+    BottomBar.imeText = text || "";
+    window.RepaintRect(BottomBar.rect.x, BottomBar.rect.y, BottomBar.rect.w, BottomBar.rect.h);
+}
+
+function on_ime_end() {
+    BottomBar.imeActive = false;
+    BottomBar.imeText = "";
+    window.RepaintRect(BottomBar.rect.x, BottomBar.rect.y, BottomBar.rect.w, BottomBar.rect.h);
+}
+
+function on_focus(isFocused) {
+    if (!isFocused && BottomBar.active) {
+        BottomBar.setFocus(false);
+    }
+}
+
+// Album art async callback
+function on_get_album_art_done(handle, art_id, image, image_path) {
+    if (ArtCache.onDone(handle, art_id, image)) {
+        window.Repaint();
+    }
+}
+
+// Playback callbacks
+function on_playback_new_track(handle) {
+    HeaderBar.updateNowPlaying();
+    window.Repaint();
+}
+
+function on_playback_starting(cmd, is_paused) {
+    window.Repaint();
+}
+
+function on_playback_pause(state) {
+    window.Repaint();
+}
+
+function on_playback_stop(reason) {
+    if (reason !== 2) { // not starting another
+        HeaderBar.updateNowPlaying();
+    }
+    window.Repaint();
+}
+
+function on_playback_time(time) {
+    window.RepaintRect(WaveformBar.rect.x, WaveformBar.rect.y, WaveformBar.rect.w, WaveformBar.rect.h);
+}
+
+function on_playback_seek(time) {
+    window.RepaintRect(WaveformBar.rect.x, WaveformBar.rect.y, WaveformBar.rect.w, WaveformBar.rect.h);
+}
+
+function on_volume_change(val) {
+    window.RepaintRect(HeaderBar.rect.x, HeaderBar.rect.y, HeaderBar.rect.w, HeaderBar.rect.h);
+}
+
+function on_playback_order_changed(new_order_index) {
+    window.RepaintRect(HeaderBar.rect.x, HeaderBar.rect.y, HeaderBar.rect.w, HeaderBar.rect.h);
+}
+
+function on_playlist_stop_after_current_changed(state) {
+    window.RepaintRect(HeaderBar.rect.x, HeaderBar.rect.y, HeaderBar.rect.w, HeaderBar.rect.h);
+}
+
+// Library & Playlist callbacks
+function on_library_items_added(handle_list) {
+    Library.rebuild();
+    window.Repaint();
+}
+
+function on_library_items_removed(handle_list) {
+    Library.rebuild();
+    window.Repaint();
+}
+
+function on_library_items_changed(handle_list) {
+    Library.rebuild();
+    window.Repaint();
+}
+
+function on_playlist_switch() {
+    PlaylistState.rebuild();
+    if (Library.usingPlaylistFallback) Library.rebuild();
+    BodyView.rightScroll = 0;
+    window.Repaint();
+}
+
+function on_playlists_changed() {
+    PlaylistState.rebuild();
+    window.Repaint();
+}
+
+function on_playlist_items_added(playlistIndex) {
+    if (playlistIndex === plman.ActivePlaylist) {
+        PlaylistState.rebuild();
+        if (Library.usingPlaylistFallback) Library.rebuild();
+        window.Repaint();
+    }
+}
+
+function on_playlist_items_removed(playlistIndex, new_count) {
+    if (playlistIndex === plman.ActivePlaylist) {
+        PlaylistState.rebuild();
+        if (Library.usingPlaylistFallback) Library.rebuild();
+        window.Repaint();
+    }
+}
+
+function on_playlist_items_reordered(playlistIndex) {
+    if (playlistIndex === plman.ActivePlaylist) {
+        PlaylistState.rebuild();
+        window.Repaint();
+    }
+}
+
+function on_script_unload() {
+    WaveformBar.stopTimer();
+    BottomBar.stopCaret();
+}
