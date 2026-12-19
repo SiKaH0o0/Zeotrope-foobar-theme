@@ -163,7 +163,7 @@ const BodyView = {
         gr.FillSolidRect(r.x, r.y, r.w, tabH, c.bg);
         gr.DrawLine(r.x, r.y + tabH - 1, r.x + r.w, r.y + tabH - 1, 1, c.border);
 
-        const label = Library.usingPlaylistFallback ? "当前列表 · 歌手" : "媒体库 · 歌手";
+        const label = Library.usingPlaylistFallback ? T("leftPlaylistArtists") : T("leftLibraryArtists");
         gr.GdiDrawText(label, Theme.fonts.tabActive, c.text, r.x + S(12), r.y, r.w - S(24), tabH, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
         const tw = Math.min(r.w - S(24), gr.CalcTextWidth(label, Theme.fonts.tabActive, true));
         gr.FillSolidRect(r.x + S(12), r.y + tabH - S(2), tw, Math.max(2, S(2)), c.accent);
@@ -171,7 +171,7 @@ const BodyView = {
         const listY = r.y + tabH;
         const listH = Math.max(0, r.h - tabH);
         const flat = [];
-        flat.push({ type: "all", label: `全部专辑  (${Library.albums.length})`, h: S(30) });
+        flat.push({ type: "all", label: `${T("allAlbums")}  (${Library.albums.length})`, h: S(30) });
 
         let lastLetter = "";
         for (const art of Library.filteredArtists) {
@@ -245,11 +245,11 @@ const BodyView = {
         gr.DrawLine(r.x, r.y + sortH - 1, r.x + r.w, r.y + sortH - 1, 1, c.border);
 
         const sortCols = [
-            { id: "artist", label: "歌手" },
-            { id: "album", label: "专辑" },
-            { id: "genre", label: "流派" },
-            { id: "year", label: "年份" },
-            { id: "rating", label: "评分" }
+            { id: "artist", label: T("sortArtist") },
+            { id: "album", label: T("sortAlbum") },
+            { id: "genre", label: T("sortGenre") },
+            { id: "year", label: T("sortYear") },
+            { id: "rating", label: T("sortRating") }
         ];
         const colW = Math.floor(r.w / sortCols.length);
         for (let i = 0; i < sortCols.length; i++) {
@@ -273,7 +273,7 @@ const BodyView = {
         const albums = Library.filteredAlbums;
 
         if (albums.length === 0) {
-            gr.GdiDrawText("暂无专辑\n请点击右下角「+ 导入」添加音乐文件夹，或在顶部菜单配置媒体库", Theme.fonts.body, c.textMuted, r.x + S(20), gridY + S(50), r.w - S(40), S(70), DT_CENTER | DT_VCENTER);
+            gr.GdiDrawText(T("noAlbums"), Theme.fonts.body, c.textMuted, r.x + S(20), gridY + S(50), r.w - S(40), S(70), DT_CENTER | DT_VCENTER);
             this.midMaxScroll = 0;
             this.midScroll = 0;
             return;
@@ -401,12 +401,12 @@ const BodyView = {
 
         const hx = x + S(14);
         gr.GdiDrawText(`${alb.album}  (${alb.year || "—"})`, Theme.fonts.titleMd, c.text, hx, y + S(10), listW - S(100), S(20), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-        gr.GdiDrawText(`${alb.artist} · ${alb.tracks.length} 首 · ${formatTime(alb.duration)}`, Theme.fonts.tiny, c.textSecondary, hx, y + S(31), listW - S(100), S(15), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+        gr.GdiDrawText(`${alb.artist} · ${alb.tracks.length} ${T("tracksUnit")} · ${formatTime(alb.duration)}`, Theme.fonts.tiny, c.textSecondary, hx, y + S(31), listW - S(100), S(15), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
 
         const pb = { x: hx + listW - S(92), y: y + S(12), w: S(64), h: S(24) };
         this.drawerPlayAllRect = pb;
         gr.FillRoundRect(pb.x, pb.y, pb.w, pb.h, pb.h / 2, pb.h / 2, c.accent);
-        gr.GdiDrawText("▶ 播放", Theme.fonts.tinyBold, c.textOnAccent, pb.x, pb.y, pb.w, pb.h, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        gr.GdiDrawText(T("playBtn"), Theme.fonts.tinyBold, c.textOnAccent, pb.x, pb.y, pb.w, pb.h, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 
         const cb = { x: hx + listW - S(22), y: y + S(12), w: S(24), h: S(24) };
         this.drawerCloseRect = cb;
@@ -481,7 +481,7 @@ const BodyView = {
         this.rightScroll = Math.max(0, Math.min(this.rightScroll, this.rightMaxScroll));
 
         if (items.length === 0) {
-            gr.GdiDrawText("播放列表为空", Theme.fonts.body, c.textMuted, r.x + S(12), listY + S(32), r.w - S(24), S(32), DT_CENTER | DT_VCENTER);
+            gr.GdiDrawText(T("playlistEmpty"), Theme.fonts.body, c.textMuted, r.x + S(12), listY + S(32), r.w - S(24), S(32), DT_CENTER | DT_VCENTER);
             return;
         }
 
@@ -698,9 +698,9 @@ const BodyView = {
             for (const card of this.albumCards) {
                 if (pointInRect(x, y, card)) {
                     const menu = window.CreatePopupMenu();
-                    menu.AppendMenuItem(0, 1, "立即播放整张专辑");
-                    menu.AppendMenuItem(0, 2, "发送到播放列表");
-                    menu.AppendMenuItem(0, 3, "展开 / 收起曲目详情");
+                    menu.AppendMenuItem(0, 1, T("ctxPlayAlbum"));
+                    menu.AppendMenuItem(0, 2, T("ctxSendAlbum"));
+                    menu.AppendMenuItem(0, 3, T("ctxToggleDrawer"));
                     const idx = menu.TrackPopupMenu(x, y);
                     if (idx === 1) Library.sendAlbumToPlaylist(card.album, true);
                     else if (idx === 2) Library.sendAlbumToPlaylist(card.album, false);

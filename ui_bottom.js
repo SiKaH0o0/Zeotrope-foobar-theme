@@ -78,7 +78,7 @@ const BottomBar = {
         const fullText = this.text + (this.imeActive ? this.imeText : "");
 
         if (fullText.length === 0 && !this.active) {
-            gr.GdiDrawText("快速搜索  (Ctrl+F)", Theme.fonts.search, c.bottomTextDim, textX, inY, textW, inH, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+            gr.GdiDrawText(T("quickSearch"), Theme.fonts.search, c.bottomTextDim, textX, inY, textW, inH, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
         } else {
             const committedW = this.text.length ? gr.CalcTextWidth(this.text, Theme.fonts.search, true) : 0;
             if (this.text.length) {
@@ -108,18 +108,18 @@ const BottomBar = {
             this.clearRect = null;
         }
 
-        const stats = `${Library.allTracks.length} 首  ·  ${formatTime(Library.totalDuration)}` +
+        const stats = `${Library.allTracks.length} ${T("tracksUnit")}  ·  ${formatTime(Library.totalDuration)}` +
             (Library.totalBytes > 0 ? `  ·  ${formatBytes(Library.totalBytes)}` : "");
         const statsX = inX + inW + S(16);
-        const rightAreaW = S(150);
+        const rightAreaW = S(165);
         const statsW = Math.max(S(60), w - (statsX - x) - rightAreaW);
         gr.GdiDrawText(stats, Theme.fonts.small, c.bottomText, statsX, y, statsW, h, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
 
-        this.prefBtnRect = { x: x + w - S(62), y: y + S(4), w: S(52), h: h - S(8) };
-        gr.GdiDrawText("设置", Theme.fonts.small, c.bottomText, this.prefBtnRect.x, this.prefBtnRect.y, this.prefBtnRect.w, this.prefBtnRect.h, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        this.prefBtnRect = { x: x + w - S(72), y: y + S(4), w: S(62), h: h - S(8) };
+        gr.GdiDrawText(T("btnSettings"), Theme.fonts.small, c.bottomText, this.prefBtnRect.x, this.prefBtnRect.y, this.prefBtnRect.w, this.prefBtnRect.h, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 
-        this.addBtnRect = { x: x + w - S(130), y: y + S(4), w: S(64), h: h - S(8) };
-        gr.GdiDrawText("+ 导入", Theme.fonts.small, c.bottomText, this.addBtnRect.x, this.addBtnRect.y, this.addBtnRect.w, this.addBtnRect.h, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        this.addBtnRect = { x: x + w - S(148), y: y + S(4), w: S(72), h: h - S(8) };
+        gr.GdiDrawText(T("btnImport"), Theme.fonts.small, c.bottomText, this.addBtnRect.x, this.addBtnRect.y, this.addBtnRect.w, this.addBtnRect.h, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     },
 
     onMouseDown(x, y) {

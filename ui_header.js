@@ -28,7 +28,7 @@ const HeaderBar = {
             this.nowPlayingMeta = {
                 title: "Amber Studio",
                 artist: "foobar2000 v2",
-                album: "双击专辑封面或右侧曲目开始播放",
+                album: T("idleHint"),
                 specs: "",
                 artKey: "",
                 handle: null
@@ -213,32 +213,37 @@ const HeaderBar = {
         const menu = window.CreatePopupMenu();
 
         const seekSub = window.CreatePopupMenu();
-        seekSub.AppendMenuItem(WaveformBar.style === "morph" ? 8 : 0, 200, "0. 极简细线 + 悬停展开声波 (默认)");
-        seekSub.AppendMenuItem(WaveformBar.style === "soundcloud" ? 8 : 0, 201, "1. SoundCloud 柱状波形 + 倒影");
-        seekSub.AppendMenuItem(WaveformBar.style === "aimp" ? 8 : 0, 202, "2. AIMP 经典通栏镜像波形");
-        seekSub.AppendMenuItem(WaveformBar.style === "capsule" ? 8 : 0, 203, "3. MusicBee / Spotify 胶囊滑块");
-        seekSub.AppendMenuItem(WaveformBar.style === "thin" ? 8 : 0, 204, "4. 超薄极简双色进度线");
+        seekSub.AppendMenuItem(WaveformBar.style === "morph" ? 8 : 0, 200, T("seekMorph"));
+        seekSub.AppendMenuItem(WaveformBar.style === "soundcloud" ? 8 : 0, 201, T("seekSoundCloud"));
+        seekSub.AppendMenuItem(WaveformBar.style === "aimp" ? 8 : 0, 202, T("seekAimp"));
+        seekSub.AppendMenuItem(WaveformBar.style === "capsule" ? 8 : 0, 203, T("seekCapsule"));
+        seekSub.AppendMenuItem(WaveformBar.style === "thin" ? 8 : 0, 204, T("seekThin"));
 
         const zoomSub = window.CreatePopupMenu();
-        zoomSub.AppendMenuItem(Theme.userZoom === 0.85 ? 8 : 0, 101, "紧凑 (85%)");
-        zoomSub.AppendMenuItem(Theme.userZoom === 1.0 ? 8 : 0, 102, "默认匹配系统 DPI (100%)");
-        zoomSub.AppendMenuItem(Theme.userZoom === 1.15 ? 8 : 0, 103, "稍大 (115%)");
-        zoomSub.AppendMenuItem(Theme.userZoom === 1.3 ? 8 : 0, 104, "超大 (130%)");
+        zoomSub.AppendMenuItem(Theme.userZoom === 0.85 ? 8 : 0, 101, T("zoomCompact"));
+        zoomSub.AppendMenuItem(Theme.userZoom === 1.0 ? 8 : 0, 102, T("zoomDefault"));
+        zoomSub.AppendMenuItem(Theme.userZoom === 1.15 ? 8 : 0, 103, T("zoomLarge"));
+        zoomSub.AppendMenuItem(Theme.userZoom === 1.3 ? 8 : 0, 104, T("zoomXL"));
 
-        menu.AppendMenuItem(0, 1, "配置媒体库文件夹 (Preferences)...");
-        menu.AppendMenuItem(0, 2, "添加音乐文件到当前播放列表...");
-        menu.AppendMenuItem(0, 3, "添加音乐文件夹到当前播放列表...");
+        const langSub = window.CreatePopupMenu();
+        langSub.AppendMenuItem(Theme.lang === "en" ? 8 : 0, 301, "English");
+        langSub.AppendMenuItem(Theme.lang === "zh" ? 8 : 0, 302, "简体中文");
+
+        menu.AppendMenuItem(0, 1, T("menuMediaLib"));
+        menu.AppendMenuItem(0, 2, T("menuAddFiles"));
+        menu.AppendMenuItem(0, 3, T("menuAddFolder"));
         menu.AppendMenuSeparator();
-        menu.AppendMenuItem(0, 4, Theme.mode === "light" ? "切换到深色主题 (MusicBee 风)" : "切换到浅色主题 (AIMP 风)");
-        seekSub.AppendTo(menu, 16, "进度条风格");
-        zoomSub.AppendTo(menu, 16, "界面缩放比例");
-        menu.AppendMenuItem(0, 5, "刷新媒体库索引");
+        menu.AppendMenuItem(0, 4, Theme.mode === "light" ? T("menuToDark") : T("menuToLight"));
+        seekSub.AppendTo(menu, 16, T("menuSeekbar"));
+        zoomSub.AppendTo(menu, 16, T("menuZoom"));
+        langSub.AppendTo(menu, 16, T("menuLang"));
+        menu.AppendMenuItem(0, 5, T("menuRefresh"));
         menu.AppendMenuSeparator();
-        menu.AppendMenuItem(0, 8, "显示 / 隐藏原生工具栏 (Show toolbars)");
-        menu.AppendMenuItem(0, 9, "显示 / 隐藏原生状态栏 (Show status bar)");
-        menu.AppendMenuItem(0, 10, "显示 / 隐藏原生状态面板 (Show status pane)");
-        menu.AppendMenuItem(0, 6, "foobar2000 偏好设置 (Preferences)");
-        menu.AppendMenuItem(0, 7, "重新加载主题脚本 (Reload)");
+        menu.AppendMenuItem(0, 8, T("menuToggleToolbars"));
+        menu.AppendMenuItem(0, 9, T("menuToggleStatusBar"));
+        menu.AppendMenuItem(0, 10, T("menuToggleStatusPane"));
+        menu.AppendMenuItem(0, 6, T("menuPrefs"));
+        menu.AppendMenuItem(0, 7, T("menuReload"));
 
         const idx = menu.TrackPopupMenu(x, y);
         switch (idx) {
@@ -261,6 +266,8 @@ const HeaderBar = {
             case 202: WaveformBar.setStyle("aimp"); break;
             case 203: WaveformBar.setStyle("capsule"); break;
             case 204: WaveformBar.setStyle("thin"); break;
+            case 301: Theme.setLang("en"); this.updateNowPlaying(); window.Repaint(); break;
+            case 302: Theme.setLang("zh"); this.updateNowPlaying(); window.Repaint(); break;
         }
     },
 

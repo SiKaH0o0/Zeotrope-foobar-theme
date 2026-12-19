@@ -126,8 +126,100 @@ const THEMES = {
     }
 };
 
+const I18N = {
+    en: {
+        idleHint: "Double-click an album cover or track to play",
+        leftPlaylistArtists: "Playlist · Artists",
+        leftLibraryArtists: "Library · Artists",
+        allAlbums: "All Albums",
+        sortArtist: "Artist",
+        sortAlbum: "Album",
+        sortGenre: "Genre",
+        sortYear: "Year",
+        sortRating: "Rating",
+        noAlbums: "No albums found\nClick \"+ Import\" at bottom-right to add a music folder, or configure Media Library in menu",
+        playBtn: "▶ Play",
+        tracksUnit: "tracks",
+        playlistEmpty: "Playlist is empty",
+        ctxPlayAlbum: "Play Album Now",
+        ctxSendAlbum: "Send to Playlist",
+        ctxToggleDrawer: "Expand / Collapse Tracklist",
+        quickSearch: "Quick search  (Ctrl+F)",
+        btnImport: "+ Import",
+        btnSettings: "Settings",
+        menuMediaLib: "Configure Media Library (Preferences)...",
+        menuAddFiles: "Add Files to Current Playlist...",
+        menuAddFolder: "Add Folder to Current Playlist...",
+        menuToDark: "Switch to Dark Theme (MusicBee Style)",
+        menuToLight: "Switch to Light Theme (AIMP Style)",
+        menuSeekbar: "Seekbar Style",
+        seekMorph: "0. Thin Line + Hover Waveform (Default)",
+        seekSoundCloud: "1. SoundCloud Bars + Reflection",
+        seekAimp: "2. AIMP Mirrored Waveform",
+        seekCapsule: "3. MusicBee / Spotify Capsule Slider",
+        seekThin: "4. Ultra-Thin Dual-Color Line",
+        menuZoom: "UI Scale",
+        zoomCompact: "Compact (85%)",
+        zoomDefault: "Auto DPI (100%)",
+        zoomLarge: "Large (115%)",
+        zoomXL: "Extra Large (130%)",
+        menuLang: "Language / 语言",
+        menuRefresh: "Refresh Library Index",
+        menuToggleToolbars: "Show / Hide Native Toolbars",
+        menuToggleStatusBar: "Show / Hide Native Status Bar",
+        menuToggleStatusPane: "Show / Hide Native Status Pane",
+        menuPrefs: "foobar2000 Preferences",
+        menuReload: "Reload Theme Script"
+    },
+    zh: {
+        idleHint: "双击专辑封面或右侧曲目开始播放",
+        leftPlaylistArtists: "当前列表 · 歌手",
+        leftLibraryArtists: "媒体库 · 歌手",
+        allAlbums: "全部专辑",
+        sortArtist: "歌手",
+        sortAlbum: "专辑",
+        sortGenre: "流派",
+        sortYear: "年份",
+        sortRating: "评分",
+        noAlbums: "暂无专辑\n请点击右下角「+ 导入」添加音乐文件夹，或在顶部菜单配置媒体库",
+        playBtn: "▶ 播放",
+        tracksUnit: "首",
+        playlistEmpty: "播放列表为空",
+        ctxPlayAlbum: "立即播放整张专辑",
+        ctxSendAlbum: "发送到播放列表",
+        ctxToggleDrawer: "展开 / 收起曲目详情",
+        quickSearch: "快速搜索  (Ctrl+F)",
+        btnImport: "+ 导入",
+        btnSettings: "设置",
+        menuMediaLib: "配置媒体库文件夹 (Preferences)...",
+        menuAddFiles: "添加音乐文件到当前播放列表...",
+        menuAddFolder: "添加音乐文件夹到当前播放列表...",
+        menuToDark: "切换到深色主题 (MusicBee 风)",
+        menuToLight: "切换到浅色主题 (AIMP 风)",
+        menuSeekbar: "进度条风格",
+        seekMorph: "0. 极简细线 + 悬停展开声波 (默认)",
+        seekSoundCloud: "1. SoundCloud 柱状波形 + 倒影",
+        seekAimp: "2. AIMP 经典通栏镜像波形",
+        seekCapsule: "3. MusicBee / Spotify 胶囊滑块",
+        seekThin: "4. 超薄极简双色进度线",
+        menuZoom: "界面缩放比例",
+        zoomCompact: "紧凑 (85%)",
+        zoomDefault: "默认匹配系统 DPI (100%)",
+        zoomLarge: "稍大 (115%)",
+        zoomXL: "超大 (130%)",
+        menuLang: "Language / 语言",
+        menuRefresh: "刷新媒体库索引",
+        menuToggleToolbars: "显示 / 隐藏原生工具栏 (Show toolbars)",
+        menuToggleStatusBar: "显示 / 隐藏原生状态栏 (Show status bar)",
+        menuToggleStatusPane: "显示 / 隐藏原生状态面板 (Show status pane)",
+        menuPrefs: "foobar2000 偏好设置 (Preferences)",
+        menuReload: "重新加载主题脚本 (Reload)"
+    }
+};
+
 const Theme = {
     mode: "light",
+    lang: "en",
     c: THEMES.light,
     dpiScale: 1,
     userZoom: 1,
@@ -137,9 +229,17 @@ const Theme = {
     init() {
         const saved = window.GetProperty("AmberStudio.ThemeMode", "light");
         this.setMode(saved === "dark" ? "dark" : "light", false);
+        const savedLang = window.GetProperty("AmberStudio.Lang", "en");
+        this.lang = (savedLang === "zh") ? "zh" : "en";
         this.dpiScale = (typeof window.DPI === "number" && window.DPI > 0) ? (window.DPI / 96) : 1;
         const z = parseFloat(window.GetProperty("AmberStudio.UserZoom", "1.0"));
         this.userZoom = (isFinite(z) && z >= 0.7 && z <= 2.0) ? z : 1.0;
+        this.rebuildScale();
+    },
+
+    setLang(lang) {
+        this.lang = (lang === "zh") ? "zh" : "en";
+        window.SetProperty("AmberStudio.Lang", this.lang);
         this.rebuildScale();
     },
 
@@ -182,6 +282,11 @@ const Theme = {
         this.setMode(this.mode === "light" ? "dark" : "light", true);
     }
 };
+
+function T(key) {
+    const dict = I18N[Theme.lang] || I18N.en;
+    return dict[key] !== undefined ? dict[key] : (I18N.en[key] || key);
+}
 
 function S(v) {
     return Math.round(v * Theme.scale);
