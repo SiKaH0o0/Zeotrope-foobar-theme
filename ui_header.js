@@ -66,17 +66,29 @@ const HeaderBar = {
             this.buttons.push({ id, x: bx, y: by, w: bw, h: bh, tooltip });
         };
 
-        // --- TOP-RIGHT: Frameless Window Controls (— □ ×) ---
+        // --- TOP-RIGHT: Theme Icon (Sun/Moon) + Frameless Window Controls (— □ ×) ---
         const winBtnW = S(36);
-        const winBtnH = S(26);
+        const winBtnH = S(28);
         const winY = y;
         const closeX = x + w - winBtnW;
         const maxX = closeX - winBtnW;
         const minX = maxX - winBtnW;
+        const themeX = minX - winBtnW - S(6);
 
+        addBtn("theme", themeX, winY, winBtnW, winBtnH, "切换明暗主题");
         addBtn("win_close", closeX, winY, winBtnW, winBtnH, "关闭");
         addBtn("win_max", maxX, winY, winBtnW, winBtnH, "最大化 / 还原");
         addBtn("win_min", minX, winY, winBtnW, winBtnH, "最小化");
+
+        // Icon-only Sun / Moon theme toggle
+        const isDark = Theme.mode === "dark";
+        const themeHover = this.hoverId === "theme";
+        const themeBg = themeHover ? c.bgHover : c.bgHeader;
+        if (themeHover) gr.FillSolidRect(themeX, winY, winBtnW, winBtnH, c.bgHover);
+        Icons.drawSunMoon(gr, themeX + winBtnW / 2, winY + winBtnH / 2, Sf(7.2), isDark, themeHover ? c.accent : c.iconMain, themeBg);
+
+        // Subtle divider between theme icon and window controls
+        gr.DrawLine(minX - S(3), winY + S(7), minX - S(3), winY + winBtnH - S(7), 1, c.divider);
 
         if (this.hoverId === "win_min") gr.FillSolidRect(minX, winY, winBtnW, winBtnH, c.bgHover);
         gr.DrawLine(minX + S(13), winY + winBtnH / 2, minX + winBtnW - S(13), winY + winBtnH / 2, Sf(1.3), c.iconMain);
@@ -120,7 +132,7 @@ const HeaderBar = {
             gr.GdiDrawText(m.specs, Theme.fonts.small, c.textMuted, infoX, cy + S(67), infoW, S(16), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
         }
 
-        // --- RIGHT (Row 2 ControlStrip right-aligned, enlarged & vertically centered with transport controls) ---
+        // --- RIGHT (Row 2 ControlStrip right-aligned): Menu icon only ---
         const rightEnd = x + w - S(18);
         const ctrlMidY = y + headerH + Math.floor(ctrlH / 2);
 
@@ -130,22 +142,9 @@ const HeaderBar = {
         if (this.hoverId === "menu") gr.FillRoundRect(menuX - menuR, ctrlMidY - menuR, menuR * 2, menuR * 2, S(7), S(7), c.bgHover);
         Icons.drawMenu(gr, menuX, ctrlMidY, Sf(8.2), this.hoverId === "menu" ? c.accent : c.iconMain);
 
-        const themeBtnW = S(78);
-        const themeBtnH = S(32);
-        const themeBtnX = menuX - S(26) - themeBtnW;
-        const themeBtnY = ctrlMidY - Math.floor(themeBtnH / 2);
-        addBtn("theme", themeBtnX, themeBtnY, themeBtnW, themeBtnH, "切换明暗主题");
-        const isDark = Theme.mode === "dark";
-        const themeHover = this.hoverId === "theme";
-        gr.SetSmoothingMode(4);
-        gr.FillRoundRect(themeBtnX, themeBtnY, themeBtnW, themeBtnH, themeBtnH / 2, themeBtnH / 2, themeHover ? c.accentSoft : c.bgSubtle);
-        gr.DrawRoundRect(themeBtnX, themeBtnY, themeBtnW, themeBtnH, themeBtnH / 2, themeBtnH / 2, Sf(1.2), themeHover ? c.accent : c.borderStrong);
-        Icons.drawSunMoon(gr, themeBtnX + S(17), ctrlMidY, Sf(7.6), isDark, themeHover ? c.accent : c.iconMain);
-        gr.GdiDrawText(isDark ? "浅色" : "深色", Theme.fonts.small, themeHover ? c.accentText : c.textSecondary, themeBtnX + S(31), themeBtnY, S(42), themeBtnH, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-
         // --- CENTER OF ROW 1: Reserved slot for Morphing Progress / Waveform Bar ---
         const waveSlotX = x + leftBlockW + S(14);
-        const rightReserve = winBtnW * 3 + S(18);
+        const rightReserve = winBtnW * 4 + S(24);
         const waveSlotW = Math.max(S(200), w - leftBlockW - rightReserve - S(28));
         this.waveSlotRect = { x: waveSlotX, y: y, w: waveSlotW, h: headerH };
 

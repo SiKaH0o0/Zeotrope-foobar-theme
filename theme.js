@@ -299,7 +299,7 @@ const Icons = {
         }
     },
 
-    drawSunMoon(gr, cx, cy, r, isDark, col) {
+    drawSunMoon(gr, cx, cy, r, isDark, col, cutBg) {
         gr.SetSmoothingMode(4);
         if (isDark) {
             const ir = r * 0.45;
@@ -318,7 +318,7 @@ const Icons = {
         } else {
             const mr = r * 0.72;
             gr.FillEllipse(cx - mr, cy - mr, mr * 2, mr * 2, col);
-            gr.FillEllipse(cx - mr * 0.42, cy - mr * 1.05, mr * 1.75, mr * 1.75, Theme.c.bgHeader);
+            gr.FillEllipse(cx - mr * 0.38, cy - mr * 1.02, mr * 1.72, mr * 1.72, cutBg !== undefined ? cutBg : Theme.c.bgHeader);
         }
     },
 
