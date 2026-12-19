@@ -1,19 +1,22 @@
 ﻿"use strict";
 
-// ============================================================================
-// Zeotrope - Top Header Bar & Control Strip
-// Row 1 (HeaderBar): Left Cover+Info | Center Progress/Waveform Slot | Right Window & Theme/Menu (No Volume)
-// Row 2 (ControlStrip): Centered symmetric transport controls
-// ============================================================================
+/**
+ * Header bar and transport strip.
+ *
+ * Row 1 contains the album cover and track info, the waveform slot, and the
+ * theme and window controls. Row 2 holds the centered transport buttons.
+ * Hit rectangles are rebuilt by draw() and reused by the mouse handlers.
+ */
 
 const HeaderBar = {
     rect: { x: 0, y: 0, w: 0, h: 0 },
     ctrlRect: { x: 0, y: 0, w: 0, h: 0 },
     waveSlotRect: { x: 0, y: 0, w: 0, h: 0 },
-    buttons: [],
+    buttons: [], // Hit areas from the last draw.
     coverRect: { x: 0, y: 0, w: 0, h: 0 },
     hoverId: null,
     tooltip: null,
+    maxArea: null,
 
     updateTooltip(text) {
         if (!this.tooltip) {
@@ -26,6 +29,7 @@ const HeaderBar = {
             this.tooltip.Deactivate();
         }
     },
+    // Cached metadata for the current track; the cover lookup keys off artKey.
     nowPlayingMeta: {
         title: "Zeotrope",
         artist: "",
@@ -35,6 +39,7 @@ const HeaderBar = {
         handle: null
     },
 
+    /** Refresh now-playing metadata and start art and waveform loading. */
     updateNowPlaying() {
         const h = fb.GetNowPlaying();
         if (!h) {
@@ -51,7 +56,9 @@ const HeaderBar = {
         }
 
         const title = TF.title.EvalWithMetadb(h) || h.RawPath.replace(/^.*[\\\/]/, "");
-        const artist = TF.trackArtist.EvalWithMetadb(h) || TF.artist.EvalWithMetadb(h) || "Unknown Artist";
+        const albumArtist = TF.artist.EvalWithMetadb(h) || "";
+        const trackArtist = TF.trackArtist.EvalWithMetadb(h) || "";
+        const artist = trackArtist || albumArtist || "Unknown Artist";
         const album = TF.album.EvalWithMetadb(h) || "";
         const codec = TF.codec.EvalWithMetadb(h) || "";
         const srNum = parseInt(TF.samplerate.EvalWithMetadb(h), 10) || 0;
@@ -59,7 +66,9 @@ const HeaderBar = {
         const brStr = TF.bitrate.EvalWithMetadb(h) ? TF.bitrate.EvalWithMetadb(h) + " kbps" : "";
         const chStr = TF.channels.EvalWithMetadb(h) || "";
         const specs = [codec, srStr, brStr, chStr].filter(Boolean).join(", ");
-        const artKey = "np||" + h.RawPath + "|" + h.SubSong;
+        // Use the same album grouping key as the cover grid so artwork is shared.
+        const artKey = ((albumArtist || trackArtist || "Unknown Artist").trim().toLowerCase()) +
+            "||" + ((album || "Singles / Unknown Album").trim().toLowerCase());
 
         this.nowPlayingMeta = { title, artist, album, specs, artKey, handle: h };
         WaveformBar.loadForHandle(h);
@@ -68,6 +77,7 @@ const HeaderBar = {
     draw(gr, x, y, w, headerH, ctrlH) {
         this.rect = { x, y, w, h: headerH };
         this.ctrlRect = { x, y: y + headerH, w, h: ctrlH };
+        // Rebuild hit areas so they always match the current window size and scale.
         this.buttons = [];
         const c = Theme.c;
 
@@ -79,7 +89,7 @@ const HeaderBar = {
             this.buttons.push({ id, x: bx, y: by, w: bw, h: bh, tooltip });
         };
 
-        // --- TOP-RIGHT: Theme Icon (Sun/Moon) + Frameless Window Controls (— □ ×) ---
+        // Top-right: theme toggle and frameless window controls.
         const winBtnW = S(46);
         const winBtnH = S(36);
         const winY = y;
@@ -88,19 +98,31 @@ const HeaderBar = {
         const minX = maxX - winBtnW;
         const themeX = minX - winBtnW - S(8);
 
+        // Let Windows 11 show its Snap Layouts popup over the script-drawn
+        // maximize button. The registration only needs to change with layout.
+        if (!this.maxArea || this.maxArea.x !== maxX || this.maxArea.y !== winY ||
+            this.maxArea.w !== winBtnW || this.maxArea.h !== winBtnH) {
+            try {
+                if (fb.Window && typeof fb.Window.SetMaximizeButtonArea === "function") {
+                    fb.Window.SetMaximizeButtonArea(maxX, winY, winBtnW, winBtnH);
+                    this.maxArea = { x: maxX, y: winY, w: winBtnW, h: winBtnH };
+                }
+            } catch (e) {}
+        }
+
         addBtn("theme", themeX, winY, winBtnW, winBtnH, T("tipTheme"));
         addBtn("win_close", closeX, winY, winBtnW, winBtnH, T("tipClose"));
         addBtn("win_max", maxX, winY, winBtnW, winBtnH, T("tipMax"));
         addBtn("win_min", minX, winY, winBtnW, winBtnH, T("tipMin"));
 
-        // Icon-only Sun / Moon theme toggle
+        // Sun/moon toggle has no text label.
         const isDark = Theme.mode === "dark";
         const themeHover = this.hoverId === "theme";
         const themeBg = themeHover ? c.bgHover : c.bgHeader;
         if (themeHover) gr.FillSolidRect(themeX, winY, winBtnW, winBtnH, c.bgHover);
         Icons.drawSunMoon(gr, themeX + winBtnW / 2, winY + winBtnH / 2, Sf(9.5), isDark, themeHover ? c.accent : c.iconMain, themeBg);
 
-        // Subtle divider between theme icon and window controls
+        // Separator between the theme button and window controls.
         gr.DrawLine(minX - S(4), winY + S(9), minX - S(4), winY + winBtnH - S(9), 1, c.divider);
 
         if (this.hoverId === "win_min") gr.FillSolidRect(minX, winY, winBtnW, winBtnH, c.bgHover);
@@ -114,7 +136,7 @@ const HeaderBar = {
         if (closeHover) gr.FillSolidRect(closeX, winY, winBtnW, winBtnH, RGB(232, 17, 35));
         Icons.drawClose(gr, closeX + winBtnW / 2, winY + winBtnH / 2, Sf(5.8), closeHover ? RGB(255, 255, 255) : c.iconMain);
 
-        // --- LEFT: Album Cover + Track Info (enlarged) ---
+        // Left: album cover and now-playing metadata.
         const pad = S(16);
         const coverSize = Math.min(S(84), headerH - S(20));
         const cx = x + pad;
@@ -149,17 +171,17 @@ const HeaderBar = {
 
         const ctrlMidY = y + headerH + Math.floor(ctrlH / 2);
 
-        // --- CENTER OF ROW 1: Reserved slot for Morphing Progress / Waveform Bar ---
+        // Center of row 1: waveform slot. main.js paints the waveform over this area.
         const waveSlotX = x + leftBlockW + S(14);
         const rightReserve = winBtnW * 4 + S(24);
-        const waveSlotW = Math.max(S(200), w - leftBlockW - rightReserve - S(28));
+        const waveSlotW = Math.max(0, w - leftBlockW - rightReserve - S(28));
         this.waveSlotRect = { x: waveSlotX, y: y, w: waveSlotW, h: headerH };
 
-        // --- ROW 2 (ControlStrip): Centered Symmetric Transport Controls (enlarged) ---
+        // Row 2: centered transport controls.
         const midX = x + Math.floor(w / 2);
         const sbR = S(20);
 
-        // Big Play/Pause Circle (center)
+        // Large play/pause button in the center.
         const playR = S(23);
         addBtn("play", midX - playR, ctrlMidY - playR, playR * 2, playR * 2, T("tipPlay"));
         const playHover = this.hoverId === "play";
@@ -175,7 +197,7 @@ const HeaderBar = {
             Icons.drawPlay(gr, midX, ctrlMidY, Sf(10.5), playCol);
         }
 
-        // Left side of Play: Prev (-62), Stop (-114), Repeat (-166)
+        // Left of play: previous (-62), stop (-114), repeat (-166).
         const prevX = midX - S(62);
         addBtn("prev", prevX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, T("tipPrev"));
         if (this.hoverId === "prev") gr.FillEllipse(prevX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, c.bgHover);
@@ -199,7 +221,7 @@ const HeaderBar = {
             gr.GdiDrawText("1", Theme.fonts.tinyBold, c.accent, repX - S(6), ctrlMidY - S(7), S(12), S(14), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         }
 
-        // Right side of Play: Next (+62), Shuffle (+114), SAC (+166) — exact mirror spacing!
+        // Right of play: next (+62), shuffle (+114), stop after current (+166).
         const nextX = midX + S(62);
         addBtn("next", nextX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, T("tipNext"));
         if (this.hoverId === "next") gr.FillEllipse(nextX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, c.bgHover);
@@ -216,6 +238,7 @@ const HeaderBar = {
         gr.GdiDrawText("SAC", Theme.fonts.smallBold, (isSac || this.hoverId === "sac") ? c.accent : c.iconMuted, sacX - S(22), ctrlMidY - S(14), S(44), S(28), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     },
 
+    /** Open the theme menu and execute the selected command. */
     openAppMenu(x, y) {
         const menu = window.CreatePopupMenu();
 
@@ -236,7 +259,6 @@ const HeaderBar = {
         langSub.AppendMenuItem(Theme.lang === "en" ? 8 : 0, 301, "English");
         langSub.AppendMenuItem(Theme.lang === "zh" ? 8 : 0, 302, "简体中文");
 
-        menu.AppendMenuItem(0, 1, T("menuMediaLib"));
         menu.AppendMenuItem(0, 2, T("menuAddFiles"));
         menu.AppendMenuItem(0, 3, T("menuAddFolder"));
         menu.AppendMenuSeparator();
@@ -254,7 +276,6 @@ const HeaderBar = {
 
         const idx = menu.TrackPopupMenu(x, y);
         switch (idx) {
-            case 1: fb.RunMainMenuCommand("File/Preferences"); break;
             case 2: fb.RunMainMenuCommand("File/Add files..."); break;
             case 3: fb.RunMainMenuCommand("File/Add folder..."); break;
             case 4: Theme.toggle(); window.Repaint(); break;
@@ -264,19 +285,26 @@ const HeaderBar = {
             case 8: fb.RunMainMenuCommand("View/Show toolbars"); break;
             case 9: fb.RunMainMenuCommand("View/Show status bar"); break;
             case 10: fb.RunMainMenuCommand("View/Show status pane"); break;
+            // UI scale submenu.
             case 101: Theme.setUserZoom(0.85); window.Repaint(); break;
             case 102: Theme.setUserZoom(1.0); window.Repaint(); break;
             case 103: Theme.setUserZoom(1.15); window.Repaint(); break;
             case 104: Theme.setUserZoom(1.3); window.Repaint(); break;
+            // Seekbar style submenu.
             case 200: WaveformBar.setStyle("morph"); break;
             case 201: WaveformBar.setStyle("soundcloud"); break;
             case 202: WaveformBar.setStyle("aimp"); break;
             case 203: WaveformBar.setStyle("capsule"); break;
             case 204: WaveformBar.setStyle("thin"); break;
+            // Language submenu.
             case 301: Theme.setLang("en"); this.updateNowPlaying(); window.Repaint(); break;
             case 302: Theme.setLang("zh"); this.updateNowPlaying(); window.Repaint(); break;
         }
     },
+
+    // -----------------------------------------------------------------------
+    // Mouse and tooltip handling
+    // -----------------------------------------------------------------------
 
     inHeaderOrCtrl(x, y) {
         return pointInRect(x, y, this.rect) || pointInRect(x, y, this.ctrlRect);
@@ -326,7 +354,7 @@ const HeaderBar = {
             }
         }
 
-        // Drag empty header area to move frameless window
+        // Buttons take priority; empty header space starts a frameless window move.
         if (pointInRect(x, y, this.rect)) {
             try {
                 if (fb.Window && typeof fb.Window.MoveStart === "function") {

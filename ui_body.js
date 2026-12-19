@@ -1,9 +1,15 @@
 ﻿"use strict";
 
-// ============================================================================
-// Zeotrope - 3-Column Workspace (HiDPI-aware)
-// ============================================================================
+/**
+ * Three-column workspace.
+ *
+ * Left: artist/album tree. Middle: sort bar, cover grid, and inline album
+ * drawer. Right: active playlist. draw() rebuilds all hit rectangles for the
+ * current scroll position, and mouse handlers consume them. Column widths are
+ * stored in logical 96-DPI pixels and converted with S().
+ */
 
+/** Visible snapshot of the active playlist, filtered by the current search query. */
 const PlaylistState = {
     items: [],
     totalDuration: 0,
@@ -14,6 +20,7 @@ const PlaylistState = {
     hoverIndex: -1,
     selectedIndex: -1,
 
+    /** Rebuild the visible rows and totals for the active playlist. */
     rebuild() {
         const ap = plman.ActivePlaylist;
         this.playlistIndex = ap;
@@ -45,6 +52,7 @@ const PlaylistState = {
             const artist = (artistsArr[i] || "").trim();
             const title = (titlesArr[i] || h.RawPath.replace(/^.*[\\\/]/, "")).trim();
             const displayTitle = artist ? `${artist} - ${title}` : title;
+            // The playlist panel searches only the displayed artist-title string.
             if (q && displayTitle.toLowerCase().indexOf(q) === -1) continue;
 
             const rating = Math.max(0, Math.min(5, parseInt(ratingsArr[i], 10) || 0));
@@ -71,9 +79,10 @@ const PlaylistState = {
     }
 };
 
+/** Three-column workspace state and renderer. */
 const BodyView = {
     rect: { x: 0, y: 0, w: 0, h: 0 },
-    // Stored in logical 96-DPI pixels
+    // Column widths in logical 96-DPI pixels; persisted as user preferences.
     leftW: 230,
     rightW: 330,
     leftRect: null,
@@ -92,6 +101,7 @@ const BodyView = {
     rightMaxScroll: 0,
     drawerMaxScroll: 0,
 
+    // Hit areas rebuilt by draw() for the current scroll position.
     leftRows: [],
     sortBtns: [],
     albumCards: [],
@@ -104,17 +114,20 @@ const BodyView = {
     plAddBtn: null,
     plRows: [],
 
+    // Hover targets, cleared when the pointer leaves the body.
     hoverLeftIdx: -1,
     hoverAlbumKey: null,
     hoverDrawerTrack: -1,
     hoverSort: null,
     hoverPlTab: -1,
 
+    /** Restore saved column widths. */
     init() {
         this.leftW = Math.max(160, Math.min(360, window.GetProperty("Zeotrope.LeftW", 230)));
         this.rightW = Math.max(220, Math.min(480, window.GetProperty("Zeotrope.RightW", 330)));
     },
 
+    /** Draw a scrollbar thumb when content overflows. */
     drawScrollbar(gr, x, y, h, scroll, maxScroll) {
         if (maxScroll <= 0 || h < S(20)) return;
         const c = Theme.c;
@@ -132,6 +145,7 @@ const BodyView = {
         gr.FillSolidRect(x, y, w, h, c.bg);
 
         const minMid = S(240);
+        // Shrink the side columns on narrow windows to keep a usable middle width.
         let lw = Math.min(S(this.leftW), Math.max(S(140), Math.floor(w * 0.25)));
         let rw = Math.min(S(this.rightW), Math.max(S(200), Math.floor(w * 0.34)));
         if (w - lw - rw < minMid) {
@@ -156,9 +170,9 @@ const BodyView = {
         gr.DrawLine(x + lw + mw, y, x + lw + mw, y + h, 1, c.divider);
     },
 
-    // ========================================================================
-    // LEFT PANEL: Artist & Album Tree
-    // ========================================================================
+    // -----------------------------------------------------------------------
+    // Left panel: artist and album tree
+    // -----------------------------------------------------------------------
     drawLeftPanel(gr, r) {
         const c = Theme.c;
         this.leftRows = [];
@@ -177,6 +191,7 @@ const BodyView = {
         const flat = [];
         flat.push({ type: "all", label: `${T("allAlbums")}  (${Library.albums.length})`, h: S(30) });
 
+        // Flatten the visible tree so letter headers, artists, and albums share one scroll offset.
         let lastLetter = "";
         for (const art of Library.filteredArtists) {
             if (art.letter !== lastLetter) {
@@ -198,6 +213,7 @@ const BodyView = {
 
         gr.PushClip(r.x, listY, r.w, listH);
         let cy = listY + S(4) - this.leftScroll;
+        // Only visible rows get hit areas.
         for (let i = 0; i < flat.length; i++) {
             const row = flat[i];
             if (cy + row.h >= listY && cy <= listY + listH) {
@@ -233,9 +249,9 @@ const BodyView = {
         gr.PopClip();
     },
 
-    // ========================================================================
-    // MIDDLE PANEL: Sort Bar + Album Cover Grid + Inline Album Drawer
-    // ========================================================================
+    // -----------------------------------------------------------------------
+    // Middle panel: sort bar, cover grid, and inline album drawer
+    // -----------------------------------------------------------------------
     drawMidPanel(gr, r) {
         const c = Theme.c;
         this.sortBtns = [];
@@ -288,6 +304,7 @@ const BodyView = {
         const gapX = S(16);
         const gapY = S(18);
         const availW = Math.max(S(140), r.w - pad * 2 - S(8));
+        // Wrap albums into a responsive grid, keeping at least two columns.
         const cols = Math.max(2, Math.min(6, Math.floor((availW + gapX) / S(155))));
         const cardW = Math.floor((availW - gapX * (cols - 1)) / cols);
         const coverSize = cardW;
@@ -295,6 +312,7 @@ const BodyView = {
         const cardH = coverSize + metaH;
 
         const numRows = Math.ceil(albums.length / cols);
+        // The drawer is rendered immediately after the row that contains its album.
         let drawerRow = -1;
         let drawerAlbum = null;
         if (Library.expandedAlbumKey) {
@@ -381,6 +399,7 @@ const BodyView = {
         gr.PopClip();
     },
 
+    /** Draw the inline tracklist under the expanded album card. */
     drawAlbumDrawer(gr, x, y, w, h, alb) {
         const c = Theme.c;
         this.drawerRect = { x, y, w, h };
@@ -389,6 +408,7 @@ const BodyView = {
         gr.DrawRoundRect(x, y, w, h, S(8), S(8), 1, c.borderStrong);
 
         const artSize = Math.min(h - S(24), S(190));
+        // Only draw the large cover when the drawer is wide enough for both columns.
         const showRightArt = (w > S(380));
         const listW = showRightArt ? (w - artSize - S(36)) : (w - S(28));
 
@@ -418,7 +438,7 @@ const BodyView = {
         this.drawerCloseRect = cb;
         Icons.drawClose(gr, cb.x + cb.w / 2, cb.y + cb.h / 2, Sf(4.6), c.iconMuted);
 
-        // Scrollable track list inside drawer
+        // Scrollable tracklist.
         const rowStep = S(26);
         const listTop = y + S(52);
         const listH = Math.max(S(24), h - S(60));
@@ -437,16 +457,17 @@ const BodyView = {
             if (this.hoverDrawerTrack === i) {
                 gr.FillRoundRect(hx, ty, contentW, rowRect.h, S(4), S(4), c.bgSelectedSoft);
             }
-            gr.GdiDrawText(`${tr.trackNo}.  ${tr.title}`, Theme.fonts.small, c.text, hx + S(6), ty, contentW - S(64), rowRect.h, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+            const discPrefix = alb.hasMultipleDiscs ? `${tr.discNo} · ` : "";
+            gr.GdiDrawText(`${discPrefix}${tr.trackNo}.  ${tr.title}`, Theme.fonts.small, c.text, hx + S(6), ty, contentW - S(64), rowRect.h, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
             gr.GdiDrawText(formatTime(tr.duration), Theme.fonts.tiny, c.textSecondary, hx + contentW - S(56), ty, S(50), rowRect.h, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
         }
         this.drawScrollbar(gr, hx + listW, listTop, listH, this.drawerScroll, this.drawerMaxScroll);
         gr.PopClip();
     },
 
-    // ========================================================================
-    // RIGHT PANEL: Current Playlist
-    // ========================================================================
+    // -----------------------------------------------------------------------
+    // Right panel: current playlist
+    // -----------------------------------------------------------------------
     drawRightPanel(gr, r) {
         const c = Theme.c;
         this.plTabs = [];
@@ -467,7 +488,7 @@ const BodyView = {
         const plCount = plman.PlaylistCount;
         const activePl = plman.ActivePlaylist;
 
-        // Compute widths for all tabs and ensure the active playlist tab is always visible
+        // Compute tab widths and shift the first visible tab until the active one fits.
         const tabMeta = [];
         for (let i = 0; i < plCount; i++) {
             const name = plman.GetPlaylistName(i) || `Playlist ${i + 1}`;
@@ -530,6 +551,7 @@ const BodyView = {
         const firstVis = Math.max(0, Math.floor(this.rightScroll / rowH));
         const lastVis = Math.min(items.length - 1, Math.ceil((this.rightScroll + listH) / rowH));
 
+        // Only build rows visible in the current scroll window.
         for (let i = firstVis; i <= lastVis; i++) {
             const it = items[i];
             const ry = listY + i * rowH - this.rightScroll;
@@ -571,12 +593,13 @@ const BodyView = {
         gr.PopClip();
     },
 
-    // ========================================================================
-    // Mouse & Scroll Interaction
-    // ========================================================================
+    // -----------------------------------------------------------------------
+    // Mouse and scroll interaction
+    // -----------------------------------------------------------------------
     onMouseDown(x, y) {
         if (!pointInRect(x, y, this.rect)) return false;
 
+        // Column dividers take precedence over panel clicks.
         if (pointInRect(x, y, this.div1Rect)) {
             this.draggingDiv = 1;
             return true;
@@ -586,6 +609,7 @@ const BodyView = {
             return true;
         }
 
+        // Left panel: "All Albums", artists, and album rows.
         if (pointInRect(x, y, this.leftRect)) {
             for (const row of this.leftRows) {
                 if (pointInRect(x, y, row)) {
@@ -608,7 +632,7 @@ const BodyView = {
                         Library.selectedAlbumKey = d.album.key;
                         Library.expandedAlbumKey = d.album.key;
                         Library.applyFilterAndSort();
-                        Library.sendAlbumToPlaylist(d.album, false);
+                        this.drawerScroll = 0;
                     }
                     window.Repaint();
                     return true;
@@ -617,6 +641,7 @@ const BodyView = {
             return true;
         }
 
+        // Middle panel: sort header, drawer controls, then album cards.
         if (pointInRect(x, y, this.midRect)) {
             for (const sb of this.sortBtns) {
                 if (pointInRect(x, y, sb)) {
@@ -633,7 +658,7 @@ const BodyView = {
             }
             if (this.drawerPlayAllRect && pointInRect(x, y, this.drawerPlayAllRect)) {
                 const alb = Library.filteredAlbums.find(a => a.key === Library.expandedAlbumKey);
-                if (alb) Library.sendAlbumToPlaylist(alb, true);
+                if (alb) Library.playAlbum(alb);
                 window.Repaint();
                 return true;
             }
@@ -648,12 +673,11 @@ const BodyView = {
                 if (pointInRect(x, y, card)) {
                     if (pointInRect(x, y, card.playBtn)) {
                         Library.selectedAlbumKey = card.album.key;
-                        Library.sendAlbumToPlaylist(card.album, true);
+                        Library.playAlbum(card.album);
                     } else {
                         Library.selectedAlbumKey = card.album.key;
                         Library.expandedAlbumKey = (Library.expandedAlbumKey === card.album.key) ? null : card.album.key;
                         this.drawerScroll = 0;
-                        Library.sendAlbumToPlaylist(card.album, false);
                     }
                     window.Repaint();
                     return true;
@@ -662,6 +686,7 @@ const BodyView = {
             return true;
         }
 
+        // Right panel: playlist controls, tabs, and rows.
         if (pointInRect(x, y, this.rightRect)) {
             if (this.plAddBtn && pointInRect(x, y, this.plAddBtn)) {
                 const newIdx = plman.CreatePlaylist(plman.PlaylistCount, `Playlist ${plman.PlaylistCount + 1}`);
@@ -716,7 +741,7 @@ const BodyView = {
             for (const card of this.albumCards) {
                 if (pointInRect(x, y, card)) {
                     Library.selectedAlbumKey = card.album.key;
-                    Library.sendAlbumToPlaylist(card.album, true);
+                    Library.playAlbum(card.album);
                     window.Repaint();
                     return true;
                 }
@@ -738,6 +763,7 @@ const BodyView = {
         if (pointInRect(x, y, this.rightRect)) {
             for (const pr of this.plRows) {
                 if (pointInRect(x, y, pr)) {
+                    // Playlist rows use foobar2000's native context menu.
                     const handles = fb.CreateHandleList(pr.item.handle);
                     const menu = window.CreatePopupMenu();
                     const ctx = fb.CreateContextMenuManager();
@@ -752,15 +778,17 @@ const BodyView = {
         if (pointInRect(x, y, this.midRect)) {
             for (const card of this.albumCards) {
                 if (pointInRect(x, y, card)) {
+                    // Album cards have a small theme-specific menu.
                     const menu = window.CreatePopupMenu();
                     menu.AppendMenuItem(0, 1, T("ctxPlayAlbum"));
                     menu.AppendMenuItem(0, 2, T("ctxSendAlbum"));
                     menu.AppendMenuItem(0, 3, T("ctxToggleDrawer"));
                     const idx = menu.TrackPopupMenu(x, y);
-                    if (idx === 1) Library.sendAlbumToPlaylist(card.album, true);
-                    else if (idx === 2) Library.sendAlbumToPlaylist(card.album, false);
+                    if (idx === 1) Library.playAlbum(card.album);
+                    else if (idx === 2) Library.sendAlbumToActivePlaylist(card.album);
                     else if (idx === 3) {
                         Library.expandedAlbumKey = (Library.expandedAlbumKey === card.album.key) ? null : card.album.key;
+                        this.drawerScroll = 0;
                         window.Repaint();
                     }
                     return true;
@@ -773,22 +801,20 @@ const BodyView = {
     onMouseMove(x, y) {
         if (this.draggingDiv === 1) {
             this.leftW = Math.max(150, Math.min(380, Math.round((x - this.rect.x) / Theme.scale)));
-            window.SetProperty("Zeotrope.LeftW", this.leftW);
-            window.SetCursor(32644);
+            window.SetCursor(32644); // IDC_SIZEWE
             return true;
         }
         if (this.draggingDiv === 2) {
             this.rightW = Math.max(210, Math.min(500, Math.round((this.rect.x + this.rect.w - x) / Theme.scale)));
-            window.SetProperty("Zeotrope.RightW", this.rightW);
-            window.SetCursor(32644);
+            window.SetCursor(32644); // IDC_SIZEWE
             return true;
         }
 
         if (pointInRect(x, y, this.div1Rect) || pointInRect(x, y, this.div2Rect)) {
-            window.SetCursor(32644);
+            window.SetCursor(32644); // IDC_SIZEWE
             return false;
         }
-        window.SetCursor(32512);
+        window.SetCursor(32512); // IDC_ARROW
 
         let changed = false;
         let nLeft = -1, nAlb = null, nDr = -1, nSort = null, nPlRow = -1, nPlTab = -1;
@@ -830,8 +856,13 @@ const BodyView = {
 
     onMouseUp() {
         if (this.draggingDiv) {
+            if (this.draggingDiv === 1) {
+                window.SetProperty("Zeotrope.LeftW", this.leftW);
+            } else if (this.draggingDiv === 2) {
+                window.SetProperty("Zeotrope.RightW", this.rightW);
+            }
             this.draggingDiv = 0;
-            window.SetCursor(32512);
+            window.SetCursor(32512); // IDC_ARROW
             return true;
         }
         return false;
@@ -844,6 +875,7 @@ const BodyView = {
             return true;
         }
         if (pointInRect(x, y, this.midRect)) {
+            // Let the drawer consume wheel input before the album grid scrolls.
             if (this.drawerRect && this.drawerMaxScroll > 0 && pointInRect(x, y, this.drawerRect)) {
                 const nextDrawer = Math.max(0, Math.min(this.drawerMaxScroll, this.drawerScroll + delta));
                 if (nextDrawer !== this.drawerScroll) {

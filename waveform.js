@@ -1,44 +1,51 @@
 ﻿"use strict";
 
-// ============================================================================
-// Zeotrope - Morphing Seekbar & Multi-Style Waveform (HiDPI-aware)
-// Default style "morph":
-//   Resting: thin horizontal line + solid orange dot + bottom left/right times
-//   Hover/Drag (after 90ms debounce): upward single-direction rounded waveform
-//   bars (no reflection, no hover preview color) + floating orange time pill
-//   with pointer triangle, zero layout shift via top-layer overlay rendering.
-// ============================================================================
+/**
+ * Waveform seekbar.
+ *
+ * Five renderers share playback progress and seeking: morph, soundcloud, aimp,
+ * capsule, and thin. Waveform samples are decoded asynchronously with
+ * utils.GetWaveformAsync and revealed as they arrive.
+ *
+ * The morph style is a top-layer overlay: its baseline stays fixed while the
+ * bars, resting timestamps, and time pill expand upward without moving layout.
+ */
 
 const WaveformBar = {
     rect: { x: 0, y: 0, w: 0, h: 0 },
     style: "morph", // "morph" | "soundcloud" | "aimp" | "capsule" | "thin"
-    POINTS: 1200,
+    POINTS: 1200, // Samples requested per track.
     waveform: null,
-    cache: new Map(),
+    cache: new Map(), // RawPath|SubSong -> decoded samples; the oldest entry is evicted above 40.
     loadedPoints: 0,
     visiblePos: 0,
     visiblePoints: 0,
     followSpeed: 0,
     loading: false,
-    loadToken: 0,
+    loadToken: 0, // Ignores callbacks from superseded track loads.
     decodeStartedMs: 0,
     revealLastMs: 0,
     revealTimer: 0,
     currentPathKey: "",
 
-    // Interaction & animation state
+    // -----------------------------------------------------------------------
+    // Interaction and animation state
+    // -----------------------------------------------------------------------
+
     hoverX: -1,
     inHotZone: false,
     dragging: false,
     hoverDelayTimer: 0,
     animTimer: 0,
     animLastMs: 0,
-    // Separate progress for UI expansion (pill/time fade) & wave rise (waits for waveform ready)
+    // UI expansion (pill and timestamp fade) and wave rise animate separately;
+    // the wave waits until decoded samples are available.
     uiTarget: 0,
     uiProgress: 0,
     waveTarget: 0,
     waveProgress: 0,
 
+    /** Restore the saved style, falling back to "morph". */
     init() {
         const saved = window.GetProperty("Zeotrope.SeekbarStyle", "morph");
         if (saved === "morph" || saved === "soundcloud" || saved === "aimp" || saved === "capsule" || saved === "thin") {
@@ -48,6 +55,7 @@ const WaveformBar = {
         }
     },
 
+    /** Select and persist a seekbar style. */
     setStyle(st) {
         this.style = st;
         window.SetProperty("Zeotrope.SeekbarStyle", st);
@@ -87,6 +95,7 @@ const WaveformBar = {
     },
 
     repaintOverlay() {
+        // Repaint the slot plus the space needed for the time pill above it.
         const padTop = S(74);
         const ry = Math.max(0, this.rect.y - padTop);
         const rh = (this.rect.y + this.rect.h) - ry;
@@ -99,6 +108,7 @@ const WaveformBar = {
 
     setExpanded(expanded) {
         this.uiTarget = expanded ? 1 : 0;
+        // Start the bar animation only when samples are ready.
         this.waveTarget = (expanded && this.hasWaveformData()) ? 1 : 0;
         this.ensureAnimTimer();
     },
@@ -114,12 +124,12 @@ const WaveformBar = {
         const dt = Math.max(0, Math.min(60, now - (this.animLastMs || now)));
         this.animLastMs = now;
 
-        // If user is expanded and waveform data just arrived, trigger wave rise smoothly
+        // If the user is still hovering or dragging when samples arrive, start the wave.
         if (this.uiTarget === 1 && this.hasWaveformData() && this.waveTarget === 0) {
             this.waveTarget = 1;
         }
 
-        const dur = 200; // 200ms smooth transition
+        const dur = 200; // Overlay and wave transitions run for 200 ms.
         const step = dt / dur;
 
         let moving = false;
@@ -170,7 +180,7 @@ const WaveformBar = {
         }
         this.visiblePoints = Math.min(loaded, Math.floor(this.visiblePos));
 
-        // If already hovered/dragged while waiting for waveform, start rising now
+        // Start the wave immediately if the user is already hovering or dragging.
         if (this.uiTarget === 1 && this.visiblePoints > 0 && this.waveTarget === 0) {
             this.waveTarget = 1;
             this.ensureAnimTimer();
@@ -186,11 +196,13 @@ const WaveformBar = {
         }
     },
 
+    /** Decode the waveform for a track, or use the cached copy when available. */
     async loadForHandle(handle) {
         const key = handle ? (handle.RawPath + "|" + handle.SubSong) : "";
         if (key === this.currentPathKey && this.waveform) return;
         this.currentPathKey = key;
 
+        // Bump the token so late callbacks from the previous request are ignored.
         const token = ++this.loadToken;
         this.stopTimer();
         this.waveform = null;
@@ -258,10 +270,21 @@ const WaveformBar = {
             if (token === this.loadToken) {
                 this.loading = false;
                 this.stopTimer();
+                // Allow the same track to be requested again after a failed decode.
+                this.waveform = null;
+                this.loadedPoints = 0;
+                this.visiblePos = 0;
+                this.visiblePoints = 0;
+                this.followSpeed = 0;
+                this.waveTarget = 0;
+                this.waveProgress = 0;
+                this.currentPathKey = "";
+                window.Repaint();
             }
         }
     },
 
+    /** Horizontal seek range; capsule style reserves space for its side timestamps. */
     getTrackBounds() {
         const padX = (this.style === "morph") ? S(12) : S(16);
         if (this.style === "capsule") {
@@ -284,12 +307,14 @@ const WaveformBar = {
     getHotRect() {
         if (this.style === "morph") {
             const baseY = this.getBaseY();
-            const halfHot = S(14); // 28px vertical trigger hot zone
+            const halfHot = S(14); // 28px-tall trigger around the baseline.
+            const expanded = this.uiTarget === 1 || this.uiProgress > 0.01 || this.dragging;
+            const top = expanded ? Math.max(this.rect.y, baseY - S(80)) : baseY - halfHot;
             return {
                 x: this.rect.x,
-                y: baseY - halfHot,
+                y: top,
                 w: this.rect.w,
-                h: halfHot * 2
+                h: (baseY + halfHot) - top
             };
         }
         return this.rect;
@@ -297,6 +322,7 @@ const WaveformBar = {
 
     draw(gr, x, y, w, h) {
         this.rect = { x, y, w, h };
+        if (w <= 0 || h <= 0) return;
         const len = fb.PlaybackLength;
         const pos = fb.PlaybackTime;
         const progress = (fb.IsPlaying && len > 0) ? Math.max(0, Math.min(1, pos / len)) : 0;
@@ -323,27 +349,24 @@ const WaveformBar = {
         }
     },
 
-    // ========================================================================
-    // STYLE 0 (DEFAULT): Morphing Thin Line -> Upward Waveform + Floating Pill
-    // Zero layout jump: expands upward as a top-layer overlay!
-    // ========================================================================
+    /** Style 0 (default): resting line, upward waveform, and floating time pill. */
     drawMorph(gr, x, y, w, h, progress, leftTime, rightTime) {
         const c = Theme.c;
         const padX = S(12);
         const innerX = x + padX;
         const innerW = Math.max(S(40), w - padX * 2);
 
-        const baseY = this.getBaseY(); // Fixed baseline track Y inside header slot (never moves!)
+        const baseY = this.getBaseY(); // The baseline stays fixed; the waveform grows upward.
         const trackH = Math.max(3, S(4.5));
         const trackTop = Math.round(baseY - trackH / 2);
-        const dotR = Sf(7); // 14px diameter solid orange dot
+        const dotR = Sf(7); // 14px diameter at 100% scale.
         const playedX = innerX + innerW * progress;
 
         const uiEase = this.easeOutCubic(this.uiProgress);
         const waveEase = this.easeOutCubic(this.waveProgress);
-        const maxWaveH = S(36); // Enlarged peak height fitting comfortably in 112px header
+        const maxWaveH = S(36); // Maximum bar height that fits comfortably in the header.
 
-        // 1. Upward single-direction rounded waveform bars (interactive state only, NO reflection, NO hover preview color)
+        // 1. Single-sided waveform bars, shown only while hovering or dragging.
         let currentWavePeak = 0;
         if (waveEase > 0.01 && this.hasWaveformData()) {
             const stepPx = Math.max(3, S(4.8));
@@ -369,14 +392,14 @@ const WaveformBar = {
                 const barH = Math.max(Sf(2), amp * maxWaveH * waveEase);
                 if (barH > currentWavePeak) currentWavePeak = barH;
 
-                // Clean dual-color split strictly at the playhead (left = warm orange, right = light grey)
+                // Split played and unplayed colors at the playhead.
                 const isPlayed = (bx + barW * 0.5) <= playedX;
                 const col = isPlayed ? c.wavePlayed : c.waveBg;
                 gr.FillRoundRect(bx, baseY - barH, barW, barH, barRad, barRad, col);
             }
         }
 
-        // 2. Baseline horizontal track (always stationary at baseY)
+        // 2. Baseline stays fixed so expanding the waveform does not shift layout.
         gr.SetSmoothingMode(4);
         gr.FillRoundRect(innerX, trackTop, innerW, trackH, trackH / 2, trackH / 2, c.waveBg);
         const fillW = Math.max(0, playedX - innerX);
@@ -384,10 +407,10 @@ const WaveformBar = {
             gr.FillRoundRect(innerX, trackTop, Math.max(trackH, fillW), trackH, trackH / 2, trackH / 2, c.wavePlayed);
         }
 
-        // 3. Solid orange circular thumb dot at exact progress boundary
+        // 3. Playhead dot.
         gr.FillEllipse(playedX - dotR, baseY - dotR, dotR * 2, dotR * 2, c.wavePlayed);
 
-        // 4. Resting state bottom left/right timestamps (fade out as uiEase -> 1)
+        // 4. Resting timestamps fade out as the overlay opens.
         const restAlpha = Math.round(255 * (1 - uiEase));
         if (restAlpha > 4) {
             const timeCol = withAlpha(c.textMuted, restAlpha);
@@ -398,7 +421,7 @@ const WaveformBar = {
             gr.GdiDrawText(rightTime, Theme.fonts.small, timeCol, innerX + innerW - timeW, timeY, timeW, timeH, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
         }
 
-        // 5. Interactive floating orange time capsule with downward pointer triangle (fade in + float up)
+        // 5. Floating time pill with a pointer that tracks the playhead.
         const pillAlpha = Math.round(255 * uiEase);
         if (pillAlpha > 4) {
             const pillText = `${leftTime} / ${rightTime}`;
@@ -408,10 +431,10 @@ const WaveformBar = {
             const triH = S(6);
             const triHalfW = S(5.5);
 
-            // Clamp capsule body strictly within [innerX, innerX + innerW - pillW] to prevent edge clipping
+            // Keep the pill inside the track's horizontal bounds.
             const pillX = Math.max(innerX, Math.min(innerX + innerW - pillW, Math.round(playedX - pillW / 2)));
 
-            // Float 6px above highest wave peak (or above baseline dot when no waveform data yet)
+            // Place the pill above the waveform, or above the dot before samples arrive.
             const waveClearance = (currentWavePeak > 0) ? (currentWavePeak + S(6)) : S(14);
             const floatOffset = Math.round(S(6) * (1 - uiEase));
             const pillY = Math.max(S(2), Math.round(baseY - waveClearance - triH - pillH + floatOffset));
@@ -422,7 +445,7 @@ const WaveformBar = {
             gr.SetSmoothingMode(4);
             gr.FillRoundRect(pillX, pillY, pillW, pillH, pillH / 2, pillH / 2, bgCol);
 
-            // Downward triangle pointer tracking the true playhead (clamped inside capsule corners)
+            // Keep the pointer inside the pill's rounded corners.
             const tipX = Math.max(pillX + pillH / 2, Math.min(pillX + pillW - pillH / 2, playedX));
             const triTopY = pillY + pillH - Sf(0.8);
             gr.FillPolygon(bgCol, 0, [
@@ -435,6 +458,7 @@ const WaveformBar = {
         }
     },
 
+    /** Style 1: SoundCloud-style bars with a faint reflection. */
     drawSoundCloud(gr, x, y, w, h, progress, leftTime, rightTime, len) {
         const c = Theme.c;
         const padX = S(16);
@@ -485,6 +509,7 @@ const WaveformBar = {
         gr.GdiDrawText(rightTime, Theme.fonts.tiny, c.textSecondary, innerX + innerW - S(85), timeY, S(85), S(15), DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
     },
 
+    /** Style 2: mirrored AIMP waveform around the center line. */
     drawAimp(gr, x, y, w, h, progress, leftTime, rightTime, len) {
         const c = Theme.c;
         const padX = S(16);
@@ -530,6 +555,7 @@ const WaveformBar = {
         gr.GdiDrawText(rightTime, Theme.fonts.tiny, c.textSecondary, innerX + innerW - S(85), timeY, S(85), S(15), DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
     },
 
+    /** Style 3: capsule slider with side timestamps. */
     drawCapsule(gr, x, y, w, h, progress, leftTime, rightTime) {
         const c = Theme.c;
         const padX = S(16);
@@ -556,6 +582,7 @@ const WaveformBar = {
         gr.GdiDrawText(rightTime, Theme.fonts.small, c.textSecondary, x + w - padX - S(44), y, S(44), h, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
     },
 
+    /** Style 4: minimal dual-color line with a small playhead dot. */
     drawThin(gr, x, y, w, h, progress, leftTime, rightTime) {
         const c = Theme.c;
         const padX = S(16);
@@ -576,6 +603,11 @@ const WaveformBar = {
         gr.GdiDrawText(`${leftTime} / ${rightTime}`, Theme.fonts.tiny, c.textSecondary, innerX, y + S(4), innerW, S(16), DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
     },
 
+    // -----------------------------------------------------------------------
+    // Mouse interaction
+    // -----------------------------------------------------------------------
+
+    /** Seek to the position represented by an x coordinate. */
     seekAt(x) {
         if (!fb.IsPlaying || fb.PlaybackLength <= 0) return;
         const b = this.getTrackBounds();
@@ -584,6 +616,7 @@ const WaveformBar = {
     },
 
     onMouseDown(x, y) {
+        if (this.rect.w <= 0 || this.rect.h <= 0) return false;
         if (!pointInRect(x, y, this.getHotRect())) return false;
         this.dragging = true;
         this.inHotZone = true;
@@ -595,6 +628,7 @@ const WaveformBar = {
     },
 
     onMouseMove(x, y) {
+        if (this.rect.w <= 0 || this.rect.h <= 0) return false;
         const hot = pointInRect(x, y, this.getHotRect());
 
         if (this.dragging) {
@@ -610,7 +644,7 @@ const WaveformBar = {
             if (!this.inHotZone) {
                 this.inHotZone = true;
                 this.stopHoverDelay();
-                // 90ms hover debounce to prevent accidental expansion on quick pass-through
+                // Wait 90ms so briefly passing over the bar does not open the waveform.
                 this.hoverDelayTimer = setTimeout(() => {
                     this.hoverDelayTimer = 0;
                     if (this.inHotZone || this.dragging) {

@@ -1,11 +1,15 @@
 ﻿"use strict";
 
-// ============================================================================
-// Zeotrope - Theme Palettes, HiDPI Scaling, i18n, Fonts, and Vector Icons
-// Light mode: AIMP-inspired clean white + warm orange
-// Dark mode:  MusicBee-inspired deep charcoal + warm amber-orange
-// ============================================================================
+/**
+ * Shared theme layer: palettes, DPI/user scaling, UI strings, fonts, and
+ * vector icons.
+ *
+ * Geometry is expressed in logical 96-DPI pixels. S() rounds to screen pixels
+ * while Sf() keeps fractional values; Theme.scale combines system DPI with the
+ * user's zoom choice.
+ */
 
+// GDI+ text format flags.
 const DT_LEFT = 0x00000000;
 const DT_CENTER = 0x00000001;
 const DT_RIGHT = 0x00000002;
@@ -27,6 +31,11 @@ function withAlpha(col, a) {
     return ((a & 0xFF) << 24) | (col & 0x00FFFFFF);
 }
 
+// ---------------------------------------------------------------------------
+// Color palettes
+// ---------------------------------------------------------------------------
+
+// Both palettes intentionally share the same keys; Theme.c points to the active one.
 const THEMES = {
     light: {
         name: "light",
@@ -126,6 +135,11 @@ const THEMES = {
     }
 };
 
+// ---------------------------------------------------------------------------
+// UI strings
+// ---------------------------------------------------------------------------
+
+// Both languages must keep the same keys; T() falls back to English.
 const I18N = {
     en: {
         idleHint: "Double-click an album cover or track to play",
@@ -137,17 +151,16 @@ const I18N = {
         sortGenre: "Genre",
         sortYear: "Year",
         sortRating: "Rating",
-        noAlbums: "No albums found\nClick \"+ Import\" at bottom-left to add a music folder, or configure Media Library in menu",
+        noAlbums: "No albums found\nClick \"+ Import\" at bottom-left to add a music folder, or configure Media Library in Preferences",
         playBtn: "▶ Play",
         tracksUnit: "tracks",
         playlistEmpty: "Playlist is empty",
         ctxPlayAlbum: "Play Album Now",
-        ctxSendAlbum: "Send to Playlist",
+        ctxSendAlbum: "Append to Current Playlist",
         ctxToggleDrawer: "Expand / Collapse Tracklist",
         quickSearch: "Quick search  (Ctrl+F)",
         btnImport: "+ Import",
         btnSettings: "Settings",
-        menuMediaLib: "Configure Media Library (Preferences)...",
         menuAddFiles: "Add Files to Current Playlist...",
         menuAddFolder: "Add Folder to Current Playlist...",
         menuToDark: "Switch to Dark Theme (MusicBee Style)",
@@ -192,17 +205,16 @@ const I18N = {
         sortGenre: "流派",
         sortYear: "年份",
         sortRating: "评分",
-        noAlbums: "暂无专辑\n请点击左下角「+ 导入」添加音乐文件夹，或在顶部菜单配置媒体库",
+        noAlbums: "暂无专辑\n请点击左下角「+ 导入」添加音乐文件夹，或在偏好设置中配置媒体库",
         playBtn: "▶ 播放",
         tracksUnit: "首",
         playlistEmpty: "播放列表为空",
         ctxPlayAlbum: "立即播放整张专辑",
-        ctxSendAlbum: "发送到播放列表",
+        ctxSendAlbum: "添加到当前播放列表",
         ctxToggleDrawer: "展开 / 收起曲目详情",
         quickSearch: "快速搜索  (Ctrl+F)",
         btnImport: "+ 导入",
         btnSettings: "设置",
-        menuMediaLib: "配置媒体库文件夹 (Preferences)...",
         menuAddFiles: "添加音乐文件到当前播放列表...",
         menuAddFolder: "添加音乐文件夹到当前播放列表...",
         menuToDark: "切换到深色主题 (MusicBee 风)",
@@ -239,6 +251,11 @@ const I18N = {
     }
 };
 
+// ---------------------------------------------------------------------------
+// Active theme state
+// ---------------------------------------------------------------------------
+
+/** Active palette, language, and scale settings. */
 const Theme = {
     mode: "light",
     lang: "en",
@@ -248,6 +265,7 @@ const Theme = {
     scale: 1,
     fonts: {},
 
+    /** Restore persisted settings and build the initial fonts. */
     init() {
         const saved = window.GetProperty("Zeotrope.ThemeMode", "light");
         this.setMode(saved === "dark" ? "dark" : "light", false);
@@ -259,18 +277,24 @@ const Theme = {
         this.rebuildScale();
     },
 
+    /** Switch language, save it, and pick fonts for the new language. */
     setLang(lang) {
         this.lang = (lang === "zh") ? "zh" : "en";
         window.SetProperty("Zeotrope.Lang", this.lang);
         this.rebuildScale();
     },
 
+    /** Clamp and save the user zoom, then rebuild fonts. */
     setUserZoom(z) {
         this.userZoom = Math.max(0.7, Math.min(2.0, z));
         window.SetProperty("Zeotrope.UserZoom", String(this.userZoom));
         this.rebuildScale();
+        if (typeof updateWindowSizeLimits === "function") {
+            updateWindowSizeLimits();
+        }
     },
 
+    /** Prefer a CJK-capable family for Chinese labels. */
     pickFontFamily() {
         if (this.lang === "zh") {
             try {
@@ -281,6 +305,7 @@ const Theme = {
         return "Segoe UI";
     },
 
+    /** Combine system DPI with user zoom and recreate all fonts. */
     rebuildScale() {
         this.scale = this.dpiScale * this.userZoom;
         const fam = this.pickFontFamily();
@@ -302,6 +327,7 @@ const Theme = {
         };
     },
 
+    /** Apply a palette, optionally saving it as the preference. */
     setMode(mode, save = true) {
         this.mode = mode === "dark" ? "dark" : "light";
         this.c = THEMES[this.mode];
@@ -315,22 +341,27 @@ const Theme = {
     }
 };
 
+/** Look up a UI string in the current language, falling back to English. */
 function T(key) {
     const dict = I18N[Theme.lang] || I18N.en;
     return dict[key] !== undefined ? dict[key] : (I18N.en[key] || key);
 }
 
+/** Convert a logical 96-DPI value to rounded screen pixels. */
 function S(v) {
     return Math.round(v * Theme.scale);
 }
 
+/** Convert a logical 96-DPI value to fractional screen pixels. */
 function Sf(v) {
     return v * Theme.scale;
 }
 
-// ============================================================================
-// Crisp Anti-Aliased Vector Icons (HiDPI-aware)
-// ============================================================================
+// ---------------------------------------------------------------------------
+// Vector icons
+// ---------------------------------------------------------------------------
+
+// Drawn with GDI+ primitives so they stay sharp at any DPI.
 const Icons = {
     drawPlay(gr, cx, cy, r, col) {
         gr.SetSmoothingMode(4);
@@ -542,6 +573,11 @@ const Icons = {
     }
 };
 
+// ---------------------------------------------------------------------------
+// Formatting and hit testing
+// ---------------------------------------------------------------------------
+
+/** Format seconds as m:ss, or h:mm:ss for long tracks. */
 function formatTime(sec) {
     if (!isFinite(sec) || sec < 0) sec = 0;
     const total = Math.floor(sec);
@@ -556,6 +592,7 @@ function formatTime(sec) {
     return `${m}:${ss}`;
 }
 
+/** Format a byte count for display; invalid or empty values yield an empty string. */
 function formatBytes(bytes) {
     if (!isFinite(bytes) || bytes <= 0) return "";
     if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(2) + " GB";
@@ -563,6 +600,7 @@ function formatBytes(bytes) {
     return Math.round(bytes / 1024) + " KB";
 }
 
+/** Test a point against an { x, y, w, h } rectangle. */
 function pointInRect(x, y, r) {
     return r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 }

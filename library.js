@@ -1,9 +1,14 @@
 ﻿"use strict";
 
-// ============================================================================
-// Zeotrope - Library Indexer, Album Art LRU Cache, and Filter/Sort Engine
-// ============================================================================
+/**
+ * Library index, asynchronous cover cache, and library browsing helpers.
+ *
+ * Tracks are grouped into artists and albums for the cover grid. Filtering and
+ * sorting publish new arrays without changing the source lists. If the Media
+ * Library is empty, or sourceMode is "playlist", the active playlist is used.
+ */
 
+// Title Format objects are reused because compiling them is relatively expensive.
 const TF = {
     artist: fb.TitleFormat("[%album artist%]"),
     trackArtist: fb.TitleFormat("[%artist%]"),
@@ -12,6 +17,7 @@ const TF = {
     year: fb.TitleFormat("[%date%]"),
     genre: fb.TitleFormat("[%genre%]"),
     trackNo: fb.TitleFormat("[%tracknumber%]"),
+    discNo: fb.TitleFormat("[%discnumber%]"),
     rating: fb.TitleFormat("[%rating%]"),
     codec: fb.TitleFormat("[%codec%]"),
     samplerate: fb.TitleFormat("[%samplerate%]"),
@@ -20,29 +26,55 @@ const TF = {
     filesize: fb.TitleFormat("[%filesize%]")
 };
 
+/**
+ * Fixed-size asynchronous album-art cache.
+ *
+ * get() returns the decoded bitmap when cached and otherwise starts a request.
+ * onDone() is called from main.js with the result. Handles are tracked by
+ * RawPath|SubSong because the async callback does not return the request key.
+ */
 const ArtCache = {
     map: new Map(),
     pending: new Set(),
-    handleByKey: new Map(),
+    handleReqs: new Map(),
     maxEntries: 260,
+    maxPixels: 16000000,
+    totalPixels: 0,
+
+    pixelCount(image) {
+        if (!image) return 0;
+        return Math.max(0, image.Width * image.Height);
+    },
 
     get(key, handle, size) {
         if (!key || !handle) return null;
         if (this.map.has(key)) {
             const val = this.map.get(key);
-            // LRU bump
+            // Re-insert so the entry moves to the newest end of the Map.
             this.map.delete(key);
             this.map.set(key, val);
             return val;
         }
-        if (!this.pending.has(key)) {
-            this.pending.add(key);
-            this.handleByKey.set(handle.RawPath + "|" + handle.SubSong, { key, size: size || 220 });
-            try {
-                utils.GetAlbumArtAsync(window.ID, handle, 0, false, false, false);
-            } catch (e) {
-                this.pending.delete(key);
-            }
+        if (this.pending.has(key)) return null;
+
+        const hKey = handle.RawPath + "|" + handle.SubSong;
+        const req = { key, size: size || 220 };
+        this.pending.add(key);
+
+        // One in-flight request per handle can satisfy several cache keys
+        // (for example header artwork and the album grid share a handle).
+        const queued = this.handleReqs.get(hKey);
+        if (queued) {
+            queued.push(req);
+            return null;
+        }
+
+        this.handleReqs.set(hKey, [req]);
+        try {
+            utils.GetAlbumArtAsync(window.ID, handle, 0, false, false, false);
+        } catch (e) {
+            this.pending.delete(key);
+            this.handleReqs.delete(hKey);
         }
         return null;
     },
@@ -50,35 +82,51 @@ const ArtCache = {
     onDone(handle, artId, image) {
         if (!handle) return false;
         const hKey = handle.RawPath + "|" + handle.SubSong;
-        const req = this.handleByKey.get(hKey);
-        if (!req) return false;
-        this.handleByKey.delete(hKey);
-        this.pending.delete(req.key);
+        const reqs = this.handleReqs.get(hKey);
+        if (!reqs) return false;
+        this.handleReqs.delete(hKey);
 
-        let resized = null;
-        if (image) {
-            try {
-                const s = req.size;
-                resized = image.Resize(s, s, 7);
-            } catch (e) {
-                resized = image;
+        for (const req of reqs) {
+            this.pending.delete(req.key);
+            let resized = null;
+            if (image) {
+                try {
+                    // Resize once on arrival and never upscale low-resolution art.
+                    const s = req.size;
+                    resized = (image.Width > s || image.Height > s) ? image.Resize(s, s, 7) : image;
+                } catch (e) {
+                    resized = image;
+                }
             }
-        }
-        this.map.set(req.key, resized);
-        if (this.map.size > this.maxEntries) {
-            const oldestKey = this.map.keys().next().value;
-            this.map.delete(oldestKey);
+            this.put(req.key, resized);
         }
         return true;
+    },
+
+    put(key, image) {
+        if (this.map.has(key)) {
+            this.totalPixels -= this.pixelCount(this.map.get(key));
+            this.map.delete(key);
+        }
+        this.map.set(key, image);
+        this.totalPixels += this.pixelCount(image);
+
+        while ((this.map.size > this.maxEntries || this.totalPixels > this.maxPixels) && this.map.size > 1) {
+            const oldestKey = this.map.keys().next().value;
+            this.totalPixels -= this.pixelCount(this.map.get(oldestKey));
+            this.map.delete(oldestKey);
+        }
     },
 
     clear() {
         this.map.clear();
         this.pending.clear();
-        this.handleByKey.clear();
+        this.handleReqs.clear();
+        this.totalPixels = 0;
     }
 };
 
+/** Library/playlist source plus the current filter and sort state. */
 const Library = {
     sourceMode: "auto", // "auto" (library if non-empty, else active playlist), "library", "playlist"
     allTracks: [],
@@ -86,17 +134,22 @@ const Library = {
     albums: [],         // [{ key, artist, album, year, genre, rating, duration, bytes, tracks: [...], repHandle }]
     filteredArtists: [],
     filteredAlbums: [],
-    selectedArtist: null, // null = show all
+    selectedArtist: null, // null shows all artists
     selectedAlbumKey: null,
-    expandedAlbumKey: null, // MusicBee-style inline detail drawer
+    expandedAlbumKey: null, // Album shown in the inline track drawer
     searchQuery: "",
     sortBy: "artist",   // "artist", "album", "genre", "year", "rating"
     sortAsc: true,
     totalDuration: 0,
     totalBytes: 0,
-    usingPlaylistFallback: false,
+    usingPlaylistFallback: false, // True when the Media Library is empty and the playlist is indexed.
 
+    /** Re-index the current source and rebuild the artist/album lists. */
     rebuild() {
+        const expandedArtistKeys = new Set();
+        for (const art of this.artists) {
+            if (art.expanded) expandedArtistKeys.add(art.key);
+        }
         let handles = null;
         this.usingPlaylistFallback = false;
 
@@ -108,6 +161,7 @@ const Library = {
             handles = null;
         }
 
+        // Use the active playlist when the Media Library is unavailable or empty.
         if (!handles || handles.Count === 0) {
             const ap = plman.ActivePlaylist;
             if (ap >= 0 && ap < plman.PlaylistCount) {
@@ -135,6 +189,7 @@ const Library = {
         const yearsArr = TF.year.EvalWithMetadbs(handles);
         const genresArr = TF.genre.EvalWithMetadbs(handles);
         const trackNosArr = TF.trackNo.EvalWithMetadbs(handles);
+        const discsArr = TF.discNo.EvalWithMetadbs(handles);
         const ratingsArr = TF.rating.EvalWithMetadbs(handles);
         const codecsArr = TF.codec.EvalWithMetadbs(handles);
         const srsArr = TF.samplerate.EvalWithMetadbs(handles);
@@ -152,7 +207,8 @@ const Library = {
             const title = (titlesArr[i] || h.RawPath.replace(/^.*[\\\/]/, "")).trim();
             const year = (yearsArr[i] || "").slice(0, 4);
             const genre = (genresArr[i] || "").trim();
-            const trackNo = parseInt(trackNosArr[i], 10) || (i + 1);
+            const trackNo = parseInt(trackNosArr[i], 10) || 0;
+            const discNo = parseInt(discsArr[i], 10) || 1;
             const rating = Math.max(0, Math.min(5, parseInt(ratingsArr[i], 10) || 0));
             const codec = codecsArr[i] || "";
             const srNum = parseInt(srsArr[i], 10) || 0;
@@ -172,6 +228,7 @@ const Library = {
                 year,
                 genre,
                 trackNo,
+                discNo,
                 rating,
                 duration,
                 bytes,
@@ -202,6 +259,7 @@ const Library = {
                 albumMap.set(albumKey, albObj);
                 this.albums.push(albObj);
             }
+            if (!item.trackNo) item.trackNo = albObj.tracks.length + 1;
             albObj.tracks.push(item);
             albObj.duration += duration;
             albObj.bytes += bytes;
@@ -225,7 +283,7 @@ const Library = {
                     albums: [],
                     albumKeys: new Set(),
                     tracks: [],
-                    expanded: false
+                    expanded: expandedArtistKeys.has(artistKey)
                 };
                 artistMap.set(artistKey, artObj);
                 this.artists.push(artObj);
@@ -237,33 +295,48 @@ const Library = {
             }
         }
 
-        // Sort artists alphabetically and each artist's albums
+        // Sort artists by name and albums within each artist.
         this.artists.sort((a, b) => a.name.localeCompare(b.name));
         for (const art of this.artists) {
             art.albums.sort((a, b) => a.album.localeCompare(b.album));
         }
-        // Sort tracks inside each album by trackNo
+        // Keep tracks in album order.
         for (const alb of this.albums) {
-            alb.tracks.sort((a, b) => a.trackNo - b.trackNo);
+            alb.tracks.sort((a, b) => (a.discNo - b.discNo) || (a.trackNo - b.trackNo));
+            alb.hasMultipleDiscs = new Set(alb.tracks.map(t => t.discNo)).size > 1;
+        }
+
+        if (this.selectedArtist && !this.artists.some(a => a.key === this.selectedArtist)) {
+            this.selectedArtist = null;
+        }
+        if (this.selectedAlbumKey && !this.albums.some(a => a.key === this.selectedAlbumKey)) {
+            this.selectedAlbumKey = null;
+            this.expandedAlbumKey = null;
         }
 
         this.applyFilterAndSort();
     },
 
+    /** Recompute the visible artists and albums from the current filter and sort settings. */
     applyFilterAndSort() {
         const q = (this.searchQuery || "").trim().toLowerCase();
 
-        // Filter artists
+        // Filter artists by name or by one of their album names.
         if (!q) {
             this.filteredArtists = this.artists.slice();
         } else {
             this.filteredArtists = this.artists.filter(art => {
                 if (art.name.toLowerCase().indexOf(q) !== -1) return true;
-                return art.albums.some(alb => alb.album.toLowerCase().indexOf(q) !== -1);
+                return art.albums.some(alb =>
+                    alb.album.toLowerCase().indexOf(q) !== -1 ||
+                    alb.genre.toLowerCase().indexOf(q) !== -1 ||
+                    alb.year.indexOf(q) !== -1 ||
+                    alb.tracks.some(t => t.title.toLowerCase().indexOf(q) !== -1)
+                );
             });
         }
 
-        // Filter albums by selectedArtist + searchQuery
+        // Filter albums by the selected artist and the search query.
         let list = this.albums;
         if (this.selectedArtist) {
             list = list.filter(a => a.artist.toLowerCase() === this.selectedArtist);
@@ -280,7 +353,7 @@ const Library = {
             list = list.slice();
         }
 
-        // Sort albums
+        // Sort the filtered album list.
         const dir = this.sortAsc ? 1 : -1;
         list.sort((a, b) => {
             switch (this.sortBy) {
@@ -289,9 +362,9 @@ const Library = {
                 case "genre":
                     return dir * ((a.genre || "zzz").localeCompare(b.genre || "zzz") || a.album.localeCompare(b.album));
                 case "year":
-                    return dir * ((b.year || "0000").localeCompare(a.year || "0000") || a.album.localeCompare(b.album));
+                    return dir * ((a.year || "0000").localeCompare(b.year || "0000") || a.album.localeCompare(b.album));
                 case "rating":
-                    return dir * ((b.rating - a.rating) || a.album.localeCompare(b.album));
+                    return dir * ((a.rating - b.rating) || a.album.localeCompare(b.album));
                 case "artist":
                 default:
                     return dir * (a.artist.localeCompare(b.artist) || a.album.localeCompare(b.album));
@@ -301,12 +374,14 @@ const Library = {
         this.filteredAlbums = list;
     },
 
+    /** Sort by a new field, or reverse direction when the same field is chosen again. */
     setSort(field) {
         if (this.sortBy === field) {
             this.sortAsc = !this.sortAsc;
         } else {
             this.sortBy = field;
-            this.sortAsc = true;
+            // Newest/highest first feels natural when switching to these fields.
+            this.sortAsc = (field !== "year" && field !== "rating");
         }
         this.applyFilterAndSort();
     },
@@ -318,43 +393,79 @@ const Library = {
         }
     },
 
-    sendAlbumToPlaylist(albumObj, playNow) {
+    /** Find or create the internal browser playlist without touching user playlists. */
+    ensureBrowsePlaylist() {
+        const savedName = window.GetProperty("Zeotrope.BrowsePlaylistName", "");
+        let name = savedName || "Zeotrope Browse";
+        if (savedName) {
+            const existing = plman.FindPlaylist(name);
+            if (existing !== -1) return existing;
+        }
+
+        // If a user playlist already uses the preferred name, pick another one.
+        if (plman.FindPlaylist(name) !== -1) {
+            let n = 2;
+            while (n < 100 && plman.FindPlaylist(name + " " + n) !== -1) n++;
+            name = name + " " + n;
+        }
+        const idx = plman.CreatePlaylist(plman.PlaylistCount, name);
+        if (idx >= 0) window.SetProperty("Zeotrope.BrowsePlaylistName", name);
+        return idx;
+    },
+
+    /** Play an album immediately using the internal browser playlist. */
+    playAlbum(albumObj) {
         if (!albumObj || !albumObj.tracks.length) return;
+        const targetIdx = this.ensureBrowsePlaylist();
+        if (targetIdx < 0) return;
         const handles = fb.CreateHandleList();
         for (const t of albumObj.tracks) {
             handles.Add(t.handle);
         }
-
-        // Find or create a dedicated "Zeotrope Browse" playlist
-        let targetIdx = plman.FindPlaylist("Zeotrope Browse");
-        if (targetIdx === -1) {
-            targetIdx = plman.CreatePlaylist(plman.PlaylistCount, "Zeotrope Browse");
-        }
-        plman.ClearPlaylist(targetIdx);
-        plman.InsertPlaylistItems(targetIdx, 0, handles, false);
-        plman.ActivePlaylist = targetIdx;
-        if (playNow) {
-            plman.ExecutePlaylistDefaultAction(targetIdx, 0);
-        }
-    },
-
-    playSingleTrack(trackObj, albumObj) {
-        if (!trackObj) return;
-        if (albumObj) {
-            const handles = fb.CreateHandleList();
-            let idx = 0;
-            for (let i = 0; i < albumObj.tracks.length; i++) {
-                handles.Add(albumObj.tracks[i].handle);
-                if (albumObj.tracks[i] === trackObj) idx = i;
-            }
-            let targetIdx = plman.FindPlaylist("Zeotrope Browse");
-            if (targetIdx === -1) {
-                targetIdx = plman.CreatePlaylist(plman.PlaylistCount, "Zeotrope Browse");
-            }
+        try {
             plman.ClearPlaylist(targetIdx);
             plman.InsertPlaylistItems(targetIdx, 0, handles, false);
-            plman.ActivePlaylist = targetIdx;
-            plman.ExecutePlaylistDefaultAction(targetIdx, idx);
+        } catch (e) {
+            return;
         }
+        plman.ActivePlaylist = targetIdx;
+        plman.ExecutePlaylistDefaultAction(targetIdx, 0);
+    },
+
+    /** Append an album to the current active playlist without replacing it. */
+    sendAlbumToActivePlaylist(albumObj) {
+        if (!albumObj || !albumObj.tracks.length) return;
+        let targetIdx = plman.ActivePlaylist;
+        if (targetIdx < 0 || targetIdx >= plman.PlaylistCount) {
+            targetIdx = plman.CreatePlaylist(plman.PlaylistCount, "Default");
+            if (targetIdx < 0) return;
+            plman.ActivePlaylist = targetIdx;
+        }
+        const handles = fb.CreateHandleList();
+        for (const t of albumObj.tracks) {
+            handles.Add(t.handle);
+        }
+        plman.InsertPlaylistItems(targetIdx, plman.PlaylistItemCount(targetIdx), handles, false);
+    },
+
+    /** Replace the browser playlist with an album and start at the chosen track. */
+    playSingleTrack(trackObj, albumObj) {
+        if (!trackObj || !albumObj) return;
+        const targetIdx = this.ensureBrowsePlaylist();
+        if (targetIdx < 0) return;
+        const handles = fb.CreateHandleList();
+        let idx = 0;
+        for (let i = 0; i < albumObj.tracks.length; i++) {
+            handles.Add(albumObj.tracks[i].handle);
+            if (albumObj.tracks[i] === trackObj) idx = i;
+        }
+        try {
+            plman.ClearPlaylist(targetIdx);
+            plman.InsertPlaylistItems(targetIdx, 0, handles, false);
+        } catch (e) {
+            return;
+        }
+        plman.ActivePlaylist = targetIdx;
+        plman.ExecutePlaylistDefaultAction(targetIdx, idx);
     }
 };
