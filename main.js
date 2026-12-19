@@ -61,9 +61,10 @@ function on_paint(gr) {
     const bodyH = Math.max(0, h - bodyY - bottomH);
 
     HeaderBar.draw(gr, 0, 0, w, headerH);
-    WaveformBar.draw(gr, 0, headerH, w, waveH);
     BodyView.draw(gr, 0, bodyY, w, bodyH);
     BottomBar.draw(gr, 0, h - bottomH, w, bottomH);
+    // Draw WaveformBar LAST so its morphing upward waveform & time capsule float cleanly on top with zero layout jump
+    WaveformBar.draw(gr, 0, headerH, w, waveH);
 }
 
 function on_size(w, h) {
@@ -72,8 +73,8 @@ function on_size(w, h) {
 
 function on_mouse_lbtn_down(x, y, mask) {
     if (BottomBar.onMouseDown(x, y)) return;
-    if (HeaderBar.onMouseDown(x, y)) return;
     if (WaveformBar.onMouseDown(x, y)) return;
+    if (HeaderBar.onMouseDown(x, y)) return;
     if (BodyView.onMouseDown(x, y)) return;
 }
 
@@ -104,14 +105,14 @@ function on_mouse_move(x, y, mask) {
 
 function on_mouse_lbtn_up(x, y, mask) {
     const c1 = HeaderBar.onMouseUp();
-    const c2 = WaveformBar.onMouseUp();
+    const c2 = WaveformBar.onMouseUp(x, y);
     const c3 = BodyView.onMouseUp();
     if (c1 || c2 || c3) window.Repaint();
 }
 
 function on_mouse_leave() {
     HeaderBar.hoverId = null;
-    WaveformBar.hoverX = -1;
+    WaveformBar.onMouseLeave();
     BodyView.hoverLeftIdx = -1;
     BodyView.hoverAlbumKey = null;
     BodyView.hoverDrawerTrack = -1;
@@ -201,11 +202,11 @@ function on_playback_stop(reason) {
 }
 
 function on_playback_time(time) {
-    window.RepaintRect(WaveformBar.rect.x, WaveformBar.rect.y, WaveformBar.rect.w, WaveformBar.rect.h);
+    WaveformBar.repaintOverlay();
 }
 
 function on_playback_seek(time) {
-    window.RepaintRect(WaveformBar.rect.x, WaveformBar.rect.y, WaveformBar.rect.w, WaveformBar.rect.h);
+    WaveformBar.repaintOverlay();
 }
 
 function on_volume_change(val) {
@@ -273,5 +274,7 @@ function on_playlist_items_reordered(playlistIndex) {
 
 function on_script_unload() {
     WaveformBar.stopTimer();
+    WaveformBar.stopHoverDelay();
+    WaveformBar.stopAnimTimer();
     BottomBar.stopCaret();
 }

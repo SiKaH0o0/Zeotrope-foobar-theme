@@ -242,6 +242,7 @@ const HeaderBar = {
         const menu = window.CreatePopupMenu();
 
         const seekSub = window.CreatePopupMenu();
+        seekSub.AppendMenuItem(WaveformBar.style === "morph" ? 8 : 0, 200, "0. 极简细线 + 悬停展开声波 (默认)");
         seekSub.AppendMenuItem(WaveformBar.style === "soundcloud" ? 8 : 0, 201, "1. SoundCloud 柱状波形 + 倒影");
         seekSub.AppendMenuItem(WaveformBar.style === "aimp" ? 8 : 0, 202, "2. AIMP 经典通栏镜像波形");
         seekSub.AppendMenuItem(WaveformBar.style === "capsule" ? 8 : 0, 203, "3. MusicBee / Spotify 胶囊滑块");
@@ -278,6 +279,7 @@ const HeaderBar = {
             case 102: Theme.setUserZoom(1.0); window.Repaint(); break;
             case 103: Theme.setUserZoom(1.15); window.Repaint(); break;
             case 104: Theme.setUserZoom(1.3); window.Repaint(); break;
+            case 200: WaveformBar.setStyle("morph"); break;
             case 201: WaveformBar.setStyle("soundcloud"); break;
             case 202: WaveformBar.setStyle("aimp"); break;
             case 203: WaveformBar.setStyle("capsule"); break;
