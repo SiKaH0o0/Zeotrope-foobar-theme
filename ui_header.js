@@ -1,7 +1,7 @@
 ﻿"use strict";
 
 // ============================================================================
-// Amber Studio - Top Header Bar & Control Strip
+// Zeotrope - Top Header Bar & Control Strip
 // Row 1 (HeaderBar): Left Cover+Info | Center Progress/Waveform Slot | Right Window & Theme/Menu (No Volume)
 // Row 2 (ControlStrip): Centered symmetric transport controls
 // ============================================================================
@@ -14,9 +14,9 @@ const HeaderBar = {
     coverRect: { x: 0, y: 0, w: 0, h: 0 },
     hoverId: null,
     nowPlayingMeta: {
-        title: "Amber Studio",
-        artist: "foobar2000 v2",
-        album: "双击专辑封面或右侧曲目开始播放",
+        title: "Zeotrope",
+        artist: "",
+        album: "",
         specs: "",
         artKey: "",
         handle: null
@@ -26,7 +26,7 @@ const HeaderBar = {
         const h = fb.GetNowPlaying();
         if (!h) {
             this.nowPlayingMeta = {
-                title: "Amber Studio",
+                title: "Zeotrope",
                 artist: "",
                 album: "",
                 specs: "",

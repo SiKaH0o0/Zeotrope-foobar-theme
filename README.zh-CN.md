@@ -1,70 +1,100 @@
-# Amber Studio for foobar2000
+<div align="center">
 
-[English](README.md) | 简体中文
+# Zeotrope
 
-一套为 **foobar2000 v2 (x64)** 量身定制的轻量、高分屏自适应现代主题，基于单面板 **`foo_uie_jsplitter`** 渲染。
+**为 foobar2000 v2 (x64) 打造的极简高分屏单面板主题**
 
-视觉上主参考 **AIMP** 的清爽暖橙三栏布局，同时融合 **MusicBee** 的质感深色模式与内联专辑展开抽屉，内置两态融合动态声波进度条、一键明暗切换与中英双语界面。
+[![foobar2000](https://img.shields.io/badge/foobar2000-v2.x%20x64-E88A2E?style=flat-square)](https://www.foobar2000.org/)
+[![JSplitter](https://img.shields.io/badge/JSplitter-4.4%2B-333333?style=flat-square)](https://github.com/LUR-2022/JSplitter)
+[![UI](https://img.shields.io/badge/UI-Columns%20UI%20%7C%20Default%20UI-555555?style=flat-square)](#快速上手)
+[![License](https://img.shields.io/badge/License-MIT-E88A2E?style=flat-square)](LICENSE)
 
-## 主要特性
+[English](README.md) · **简体中文**
 
-- **无标题栏现代窗口**：自动隐藏系统原生标题栏（保留 Win11 圆角、边缘缩放与吸附），右上角配备放大版太阳/月亮明暗切换图标与 `— □ ×` 按钮，支持按住顶栏拖拽移动、双击最大化。
-- **两态融合动态声波进度条（默认）**：
-  - **常态**：极简细水平直线 + 实心暖橙圆点滑块 + 轨道底部左右小号时间。
-  - **悬停 / 拖拽态**：`90ms` 防误触停留后，以 `200ms` `easeOutCubic` 缓动从细基线向上平滑长出单向微圆角真实音频声波，并同步上浮淡入暖橙色时间胶囊（`当前时间 / 总时长`，带向下小尖角），以顶层悬浮绘制实现**零布局跳动**。
-  - **支持 5 种进度条风格**（左下角 `≡` 菜单随时切换）：
-    0. 极简细线 + 悬停向上展开声波（默认）
-    1. SoundCloud 柱状波形 + 底部倒影
-    2. AIMP 经典通栏镜像波形
-    3. MusicBee / Spotify 极简胶囊滑块
-    4. 超薄极简双色进度线
-- **可拖拽宽度的经典三栏布局**：
-  - **左栏**：带首字母暖橙角标的歌手 / 专辑折叠树与 `All Albums` 全览（媒体库为空时自动回退显示当前播放列表）。
-  - **中栏**：响应式专辑封面网格（Cover Grid），支持按 `Artist / Album / Genre / Year / Rating` 排序；悬停显示快捷播放键，单击内联展开 MusicBee 风格曲目抽屉，双击直接播放整张专辑。
-  - **右栏**：AIMP 风格双行信息播放列表（多标签页 + `+` 新建 + 音频规格 + 五星评分 + 暖橙高亮正在播放 + 原生右键菜单）。
-- **底部操作与快捷搜索栏**：左下角 **`≡` 菜单**与 **`+ Import`**、居中曲目统计、右下角 **`Quick search (Ctrl+F)`**（完整支持中文 IME 输入法）。
-- **一键明暗切换 & 中英双语**：右上角太阳/月亮一键切换浅色（AIMP 暖橙）/ 深色（MusicBee 炭灰），左下角 `≡` 菜单支持 **English / 简体中文** 即时切换并自动记忆。
-- **原生 HiDPI 缩放**：自动适配 `window.DPI`，并在菜单内提供 `85% / 100% / 115% / 130%` 缩放档位。
+</div>
 
-## 运行环境与依赖
+---
 
-- **foobar2000** v2.x（推荐 64 位）
-- **[JSplitter (`foo_uie_jsplitter`)](https://github.com/LUR-2022/JSplitter)** v4.4+
-- **Columns UI (`foo_ui_columns`)** 或 Default UI 均可
+**Zeotrope** 是一套基于单个 **`foo_uie_jsplitter`** 面板原生绘制的 **foobar2000** 现代皮肤——融合 **AIMP** 清爽暖橙三栏结构与 **MusicBee** 质感暗黑模式及专辑内联抽屉，零外置图片依赖，开箱即用。
 
-## 安装与使用
+<!-- 截图放入 ./screenshots/ 目录后取消下方注释即可展示：
+<p align="center">
+  <img src="screenshots/light.png" alt="Zeotrope 浅色模式" width="49%" />
+  <img src="screenshots/dark.png" alt="Zeotrope 深色模式" width="49%" />
+</p>
+-->
 
-1. 将本仓库克隆或下载到电脑上的**任意位置**（支持便携版与标准安装版，不限制目录名）：
-   ```powershell
-   git clone https://github.com/<your-username>/foobar2000-amber-studio.git
-   ```
-2. 在 foobar2000 中添加单个 **JSplitter** 面板（Columns UI 或 Default UI 均可）：
-   - **Columns UI**：按 `Ctrl + P` → **Display → Columns UI → Layout**，将根面板设为单个 **JSplitter** 并点 **Apply**。
-   - **Default UI**：开启 **View → Layout → Enable layout editing mode**，右键主区域 → **Replace UI Element → JSplitter**，再关闭编辑模式。
-   - *（首次加载时脚本会自动隐藏原生工具栏与状态栏以呈现纯净无边框效果；随时可在左下角 `≡` 菜单中重新切换显示。）*
-3. 右键 JSplitter 面板（已加载脚本时按 `Shift + 右键`）→ **Configure...** → **Script source → File**，选择刚才下载目录里的 `main.js`。
-4. 点击 **OK** 即可生效。
+## 核心亮点
 
-## 目录结构
+| 模块 | 体验说明 |
+| :--- | :--- |
+| **无边框现代窗口** | 自动隐藏系统标题栏并保留 Win11 圆角、边缘缩放与吸附；右上角集成太阳/月亮切换与 `— □ ×`，支持顶栏拖拽与双击最大化。 |
+| **两态动态声波进度条** | 常态极简细线节省空间；悬停（`90ms` 防误触）或拖拽时平滑向上展开真实音频声波（`200ms easeOutCubic`）与悬浮时间胶囊，零布局跳动。 |
+| **可拖拽三栏工作区** | **歌手折叠树** → **专辑封面网格**（支持多维排序与单击内联展开曲目抽屉）→ **双行信息播放列表**（多标签、音频规格、星级、原生右键菜单）。 |
+| **明暗双色 & 中英双语** | 右上角一键切换 AIMP 浅色 / MusicBee 深色，左下角 `≡` 菜单随时切换 **English / 简体中文**，配置自动持久化。 |
+| **零依赖高分屏适配** | 100% 纯代码矢量图标 + 自动 `window.DPI` 缩放 + 相对路径加载，下载到任意目录即插即用。 |
 
-```text
-amber_studio/
-├── main.js        # 主题入口、无边框窗口与 JSplitter 回调调度
-├── theme.js       # 明暗配色、中英双语（i18n）、HiDPI 缩放引擎与矢量图标库
-├── library.js     # 媒体库/播放列表索引、异步封面 LRU 缓存与排序过滤
-├── waveform.js    # 异步真实音频波形解码与 5 种进度条样式（默认两态融合）
-├── ui_header.js   # 顶栏（封面/信息、无边框按钮、太阳月亮）与居中对称播控条
-├── ui_body.js     # 可拖拽三栏布局（歌手树 / 专辑封面网格与抽屉 / 播放列表）
-└── ui_bottom.js   # 底部栏（≡ 菜单、+ Import、统计与支持中文 IME 的快捷搜索）
+## 动态声波进度条设计
+
+内置 **5 种进度条风格**（左下角 `≡` 菜单可随时切换），默认启用 **两态融合（Morph）**：
+
+| 状态 | 基线与滑块 | 声波表现 | 时间显示 |
+| :--- | :--- | :--- | :--- |
+| **常态（Resting）** | `4.5px` 细直线（暖橙已播 / 浅灰未播）+ `14px` 暖橙实心圆点 | 完全收起隐藏 | 轨道下方左右两端显示小号时间 |
+| **悬停 / 拖拽态** | 细直线与圆点保持原地不动 | 向上平滑长出单向微圆角声波（无倒影，滑块处干净双色切分） | 两端时间淡出；波峰上方浮现暖橙色 `当前 / 总时长` 胶囊（含小尖角） |
+
+## 快速上手
+
+### 1. 准备环境
+- **foobar2000 v2.x**（推荐 64 位）
+- **[foo_uie_jsplitter](https://github.com/LUR-2022/JSplitter)** `v4.4+`
+
+### 2. 下载主题
+将本仓库克隆或下载到电脑**任意目录**（便携版与标准安装版通用，不限制文件夹名）：
+
+```powershell
+git clone https://github.com/SiKaH0o0/foobar2000-amber-studio.git
 ```
 
-## 快捷键
+### 3. 在 foobar2000 中加载
+- **Columns UI**：按 `Ctrl + P` → **Display → Columns UI → Layout** → 将根面板替换为单个 **JSplitter** → 点 **Apply**。
+- **Default UI**：**View → Layout → Enable layout editing mode** → 右键主区域 → **Replace UI Element → JSplitter** → 关闭编辑模式。
+- 右键该面板（已加载脚本时按 `Shift + 右键`）→ **Configure...** → **Script source → File** → 选择目录里的 `main.js` → 点 **OK**。
 
-- `Space`：播放 / 暂停
-- `Ctrl + F`：聚焦底部快捷搜索栏
-- `Esc`：清空搜索词 / 退出搜索框焦点
-- `Shift + 右键`：打开 JSplitter 原生面板配置菜单
+> 首次加载时，Zeotrope 会自动隐藏原生工具栏与状态栏以呈现完整无边框界面；随时可在左下角 `≡` 菜单中重新显示。
 
-## License
+## 交互与快捷键
 
-[MIT](LICENSE)
+| 功能 | 操作方式 |
+| :--- | :--- |
+| 播放 / 暂停 | `Space` |
+| 聚焦快捷搜索（完整支持中文输入法 IME） | `Ctrl + F` |
+| 清空搜索 / 退出输入框 | `Esc` |
+| 打开主题菜单（进度条风格、缩放比例、语言、偏好设置、重载） | 点击左下角 **`≡`** 或右键空白处 |
+| 打开 JSplitter 原生面板设置 | `Shift + 右键` |
+| 调整三栏宽度 | 拖拽三栏之间的垂直分割线 |
+| 移动 / 最大化窗口 | 拖拽顶部空白处 / 双击顶部空白处 |
+
+## 文件结构
+
+```text
+.
+├── main.js        # 入口文件、无边框窗口初始化与回调分发
+├── theme.js       # 明暗配色、中英双语 i18n、HiDPI 缩放引擎与矢量图标
+├── library.js     # 媒体库/播放列表索引、异步封面 LRU 缓存、排序与搜索
+├── waveform.js    # 原生 GetWaveformAsync 波形解码与 5 种进度条渲染器
+├── ui_header.js   # 顶栏（封面/曲目信息、无边框按钮）与对称播控条
+├── ui_body.js     # 可拖拽三栏（歌手树、封面网格与展开抽屉、双行播放列表）
+└── ui_bottom.js   # 底部栏（≡ 菜单、+ Import、曲目统计、IME 快捷搜索）
+```
+
+## 常见问题
+
+- **怎么找回 foobar2000 原生菜单栏或工具栏？**  
+  点击左下角 **`≡`** → 选择 **显示 / 隐藏原生工具栏**（或直接按 `Ctrl + P` 打开偏好设置）。
+- **中间专辑封面网格是空的？**  
+  点击左下角 **`+ Import`** 导入音乐文件夹，或在 **Preferences → Media Library** 中配置音乐库路径；媒体库为空时会自动展示当前播放列表内容。
+
+## 开源协议
+
+基于 [MIT License](LICENSE) 开源。

@@ -1,70 +1,100 @@
-# Amber Studio for foobar2000
+<div align="center">
 
-English | [简体中文](README.zh-CN.md)
+# Zeotrope
 
-A modern, lightweight, HiDPI-aware theme for **foobar2000 v2 (x64)** built as a single-panel **`foo_uie_jsplitter`** script.
+**A clean, HiDPI-ready, single-panel theme for foobar2000 v2 (x64)**
 
-Amber Studio blends **AIMP**'s crisp warm-orange 3-column layout with **MusicBee**'s charcoal dark mode and inline expandable album drawer—featuring a two-state morphing waveform seekbar, one-click Light/Dark theme switching, and bilingual English/Chinese UI.
+[![foobar2000](https://img.shields.io/badge/foobar2000-v2.x%20x64-E88A2E?style=flat-square)](https://www.foobar2000.org/)
+[![JSplitter](https://img.shields.io/badge/JSplitter-4.4%2B-333333?style=flat-square)](https://github.com/LUR-2022/JSplitter)
+[![UI](https://img.shields.io/badge/UI-Columns%20UI%20%7C%20Default%20UI-555555?style=flat-square)](#quick-start)
+[![License](https://img.shields.io/badge/License-MIT-E88A2E?style=flat-square)](LICENSE)
 
-## Features
+**English** · [简体中文](README.zh-CN.md)
 
-- **Frameless Modern Window**: Automatically hides the native Windows titlebar while preserving Windows 11 rounded corners, edge resizing, and Snap Layouts. Includes enlarged top-right Sun/Moon theme icon + `— □ ×` window buttons, header drag-to-move, and double-click maximize.
-- **Two-State Morphing Waveform Seekbar (Default)**:
-  - **Resting**: Minimalist horizontal thin line + solid warm-orange playhead dot + bottom left/right timestamps.
-  - **Hover / Drag**: After a `90ms` anti-accidental-trigger delay, smooth single-direction rounded audio waveform bars (`easeOutCubic`, `200ms`) rise upward from the baseline with a floating warm-orange time capsule (`current / total`)—rendered as a top-layer overlay with **zero layout shift**.
-  - **5 Selectable Seekbar Styles** (via bottom-left `≡` menu):
-    0. Thin Line + Hover Upward Waveform *(Default)*
-    1. SoundCloud Bars + Reflection
-    2. AIMP Mirrored Waveform
-    3. MusicBee / Spotify Capsule Slider
-    4. Ultra-Thin Dual-Color Line
-- **Resizable 3-Column Workspace**:
-  - **Left**: Collapsible Artist / Album tree with alphabetical orange index badges and `All Albums` overview (falls back to the active playlist automatically if Media Library is empty).
-  - **Center**: Responsive Album Cover Grid with sortable headers (`Artist / Album / Genre / Year / Rating`), hover quick-play button, single-click inline MusicBee-style tracklist drawer, and double-click instant album playback.
-  - **Right**: Multi-tab AIMP-style rich 2-line playlist with codec/sample-rate/bitrate/size specs, 5-star ratings, vibrant orange playing-track highlight, `+` new playlist button, and native foobar2000 right-click context menu.
-- **Bottom Action & Quick Search Bar**: Bottom-left `≡` settings menu & `+ Import`, centered library stats, and bottom-right `Quick search (Ctrl+F)` with full CJK IME support.
-- **One-Click Light / Dark & Bilingual UI**: Instant Light (AIMP warm orange) / Dark (MusicBee charcoal) toggle and English / 简体中文 switcher with persistent preferences.
-- **Native HiDPI Scaling**: Automatically scales with `window.DPI`, plus manual `85% / 100% / 115% / 130%` zoom presets in the menu.
+</div>
 
-## Requirements
+---
 
-- **foobar2000** v2.x (64-bit recommended)
-- **[JSplitter (`foo_uie_jsplitter`)](https://github.com/LUR-2022/JSplitter)** v4.4+
-- **Columns UI (`foo_ui_columns`)** or Default UI
+**Zeotrope** brings a restrained, modern desktop player experience to **foobar2000**—combining **AIMP**'s crisp warm-orange three-column clarity with **MusicBee**'s charcoal dark mode and inline album drawer, all rendered natively in a single **`foo_uie_jsplitter`** panel with zero external assets.
 
-## Installation
+<!-- Add your screenshots to ./screenshots/ and uncomment below:
+<p align="center">
+  <img src="screenshots/light.png" alt="Zeotrope Light Mode" width="49%" />
+  <img src="screenshots/dark.png" alt="Zeotrope Dark Mode" width="49%" />
+</p>
+-->
 
-1. Clone or download this repository **anywhere** on your PC (works with both portable and standard foobar2000 installs—no fixed folder name required):
-   ```powershell
-   git clone https://github.com/<your-username>/foobar2000-amber-studio.git
-   ```
-2. In foobar2000 (**Columns UI** or **Default UI**):
-   - **Columns UI**: Open **Preferences (`Ctrl + P`) → Display → Columns UI → Layout**, set the root panel to a single **JSplitter** panel, and click **Apply**.
-   - **Default UI**: Enable **View → Layout → Enable layout editing mode**, right-click the main area → **Replace UI Element → JSplitter**, then exit layout editing mode.
-   - *(On first load, Amber Studio automatically hides native toolbars and status bars for a clean frameless look; you can toggle them back anytime from the bottom-left `≡` menu.)*
-3. Right-click the JSplitter panel (or `Shift + Right-click` if a script is already loaded) → **Configure...** → **Script source → File**, and select `main.js` inside the cloned folder.
-4. Click **OK** to activate.
+## Why Zeotrope
 
-## Project Structure
+| Area | What you get |
+| :--- | :--- |
+| **Frameless Shell** | Hides the native Windows titlebar while preserving Win11 rounded corners, edge resizing, and Snap Layouts. Top-right Sun/Moon toggle + `— □ ×`, header drag-to-move, double-click maximize. |
+| **Morphing Waveform Seekbar** | Thin baseline at rest; on hover (`90ms` debounce) or drag, real audio waveform bars smoothly rise upward (`200ms easeOutCubic`) with a floating time capsule—zero layout shift. |
+| **3-Column Workspace** | Drag-resizable **Artist Tree** → **Album Cover Grid** (sortable + inline expandable tracklist drawer) → **2-Line Playlist** (tabs, audio specs, 5-star ratings, native context menu). |
+| **Light & Dark + Bilingual** | One-click Light / Dark mode and instant **English / 简体中文** switching, persisted automatically. |
+| **Zero Dependencies** | Pure vector GDI+ icons, automatic `window.DPI` scaling, relative script loading—clone anywhere and run. |
 
-```text
-amber_studio/
-├── main.js        # Entry point, frameless window setup, and JSplitter callbacks
-├── theme.js       # Light/Dark palettes, i18n (EN/ZH), HiDPI scaler, and vector icons
-├── library.js     # Media Library / playlist indexer, LRU album art cache, sort & filter
-├── waveform.js    # Async real-audio waveform decoder & 5 seekbar styles (default: morph)
-├── ui_header.js   # Top header (cover/info, frameless controls, sun/moon) & control strip
-├── ui_body.js     # Resizable 3-column layout (Artist Tree, Cover Grid + Drawer, Playlist)
-└── ui_bottom.js   # Bottom bar (≡ menu, + Import, stats, and IME-aware Quick Search)
+## Morphing Seekbar Behavior
+
+Zeotrope ships with **5 seekbar styles** (switchable in the bottom-left `≡` menu). The default **Morph** style balances minimal vertical height with precise waveform scrubbing:
+
+| State | Track & Playhead | Waveform | Timestamps |
+| :--- | :--- | :--- | :--- |
+| **Resting** | `4.5px` baseline (warm orange played / light grey unplayed) + `14px` solid orange dot | Hidden | Shown cleanly below left & right ends |
+| **Hover / Drag** | Baseline & dot stay anchored in place | Single-direction rounded bars rise upward (no reflection, clean split at playhead) | End timestamps fade out; floating orange `current / total` capsule rises above peak |
+
+## Quick Start
+
+### 1. Prerequisites
+- **foobar2000 v2.x** (64-bit recommended)
+- **[foo_uie_jsplitter](https://github.com/LUR-2022/JSplitter)** `v4.4+`
+
+### 2. Get Zeotrope
+Clone or download this repo **anywhere** on your computer (works with both portable and standard installs):
+
+```powershell
+git clone https://github.com/SiKaH0o0/foobar2000-amber-studio.git
 ```
 
-## Shortcuts
+### 3. Load in foobar2000
+- **Columns UI**: `Ctrl + P` → **Display → Columns UI → Layout** → replace root with a single **JSplitter** panel → **Apply**.
+- **Default UI**: **View → Layout → Enable layout editing mode** → right-click main area → **Replace UI Element → JSplitter** → exit editing mode.
+- Right-click the panel (`Shift + Right-click` if already loaded) → **Configure...** → **Script source → File** → select `main.js` → **OK**.
 
-- `Space` — Play / Pause
-- `Ctrl + F` — Focus Quick Search
-- `Esc` — Clear search query / unfocus search input
-- `Shift + Right-click` — Open JSplitter native panel configuration
+> On first load, Zeotrope automatically hides native toolbars and status bars for a seamless frameless look. You can toggle them back anytime via the bottom-left `≡` menu.
+
+## Controls & Shortcuts
+
+| Action | Shortcut / Trigger |
+| :--- | :--- |
+| Play / Pause | `Space` |
+| Focus Quick Search (CJK IME supported) | `Ctrl + F` |
+| Clear search / blur input | `Esc` |
+| Theme menu (Seekbar, UI Scale, Language, Preferences, Reload) | Bottom-left `≡` button or right-click empty area |
+| Native JSplitter panel settings | `Shift + Right-click` |
+| Resize columns | Drag vertical dividers between columns |
+| Move / Maximize window | Drag empty top header / double-click empty top header |
+
+## Architecture
+
+```text
+.
+├── main.js        # Entry point, frameless window & event router
+├── theme.js       # Light/Dark tokens, EN/ZH i18n, HiDPI scaler, vector icons
+├── library.js     # Library/playlist indexer, async LRU album art cache, sort/filter
+├── waveform.js    # Native GetWaveformAsync decoder & 5 seekbar renderers
+├── ui_header.js   # Top header (cover/meta, frameless controls) & symmetric transport bar
+├── ui_body.js     # Resizable Artist Tree, Cover Grid + Drawer, and 2-line Playlist
+└── ui_bottom.js   # Bottom bar (≡ menu, + Import, stats, IME Quick Search)
+```
+
+## FAQ
+
+- **How do I restore foobar2000's native menu or toolbars?**  
+  Click the bottom-left **`≡`** button → **Show / Hide Native Toolbars** (or press `Ctrl + P` for Preferences).
+- **Nothing shows up in the Cover Grid?**  
+  Click **`+ Import`** at the bottom-left to add a music folder, or configure **Preferences → Media Library**. When Media Library is empty, Zeotrope automatically falls back to your active playlist.
 
 ## License
 
-[MIT](LICENSE)
+Released under the [MIT License](LICENSE).

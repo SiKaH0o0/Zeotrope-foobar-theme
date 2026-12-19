@@ -1,12 +1,12 @@
 ﻿"use strict";
 
 // ============================================================================
-// Amber Studio for foobar2000 (JSplitter v4.4+ x64)
+// Zeotrope for foobar2000 (JSplitter v4.4+ x64)
 // AIMP-inspired Light/Warm-Orange UI + MusicBee-inspired Dark Mode & Drawer
 // ============================================================================
 
-window.DefineScript("Amber Studio", {
-    author: "Antigravity Custom UI",
+window.DefineScript("Zeotrope", {
+    author: "Jeluid",
     version: "1.0.0",
     features: { grab_focus: true, drag_n_drop: false }
 });

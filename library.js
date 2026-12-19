@@ -1,7 +1,7 @@
 ﻿"use strict";
 
 // ============================================================================
-// Amber Studio - Library Indexer, Album Art LRU Cache, and Filter/Sort Engine
+// Zeotrope - Library Indexer, Album Art LRU Cache, and Filter/Sort Engine
 // ============================================================================
 
 const TF = {
@@ -325,10 +325,10 @@ const Library = {
             handles.Add(t.handle);
         }
 
-        // Find or create a dedicated "Amber Browse" playlist, or reuse active if empty
-        let targetIdx = plman.FindPlaylist("Amber Browse");
+        // Find or create a dedicated "Zeotrope Browse" playlist
+        let targetIdx = plman.FindPlaylist("Zeotrope Browse");
         if (targetIdx === -1) {
-            targetIdx = plman.CreatePlaylist(plman.PlaylistCount, "Amber Browse");
+            targetIdx = plman.CreatePlaylist(plman.PlaylistCount, "Zeotrope Browse");
         }
         plman.ClearPlaylist(targetIdx);
         plman.InsertPlaylistItems(targetIdx, 0, handles, false);
@@ -347,9 +347,9 @@ const Library = {
                 handles.Add(albumObj.tracks[i].handle);
                 if (albumObj.tracks[i] === trackObj) idx = i;
             }
-            let targetIdx = plman.FindPlaylist("Amber Browse");
+            let targetIdx = plman.FindPlaylist("Zeotrope Browse");
             if (targetIdx === -1) {
-                targetIdx = plman.CreatePlaylist(plman.PlaylistCount, "Amber Browse");
+                targetIdx = plman.CreatePlaylist(plman.PlaylistCount, "Zeotrope Browse");
             }
             plman.ClearPlaylist(targetIdx);
             plman.InsertPlaylistItems(targetIdx, 0, handles, false);
