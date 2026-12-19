@@ -1,16 +1,18 @@
 ﻿"use strict";
 
 // ============================================================================
-// Amber Studio - Top Header Bar (Frameless Window Controls + Transport + Theme)
+// Amber Studio - Top Header Bar & Control Strip
+// Row 1 (HeaderBar): Left Cover+Info | Center Progress/Waveform Slot | Right Window & Theme/Menu (No Volume)
+// Row 2 (ControlStrip): Centered symmetric transport controls
 // ============================================================================
 
 const HeaderBar = {
     rect: { x: 0, y: 0, w: 0, h: 0 },
+    ctrlRect: { x: 0, y: 0, w: 0, h: 0 },
+    waveSlotRect: { x: 0, y: 0, w: 0, h: 0 },
     buttons: [],
-    volRect: { x: 0, y: 0, w: 0, h: 0 },
     coverRect: { x: 0, y: 0, w: 0, h: 0 },
     hoverId: null,
-    draggingVol: false,
     nowPlayingMeta: {
         title: "Amber Studio",
         artist: "foobar2000 v2",
@@ -50,24 +52,15 @@ const HeaderBar = {
         WaveformBar.loadForHandle(h);
     },
 
-    volToLinear(db) {
-        if (db <= -100) return 0;
-        if (db >= 0) return 1;
-        return Math.pow(10, db / 40);
-    },
-
-    linearToVol(lin) {
-        if (lin <= 0.001) return -100;
-        if (lin >= 1) return 0;
-        return Math.max(-100, Math.min(0, 40 * Math.log10(lin)));
-    },
-
-    draw(gr, x, y, w, h) {
-        this.rect = { x, y, w, h };
+    draw(gr, x, y, w, headerH, ctrlH) {
+        this.rect = { x, y, w, h: headerH };
+        this.ctrlRect = { x, y: y + headerH, w, h: ctrlH };
         this.buttons = [];
         const c = Theme.c;
 
-        gr.FillSolidRect(x, y, w, h, c.bgHeader);
+        gr.FillSolidRect(x, y, w, headerH, c.bgHeader);
+        gr.FillSolidRect(x, y + headerH, w, ctrlH, c.bgWave);
+        gr.DrawLine(x, y + headerH + ctrlH - 1, x + w, y + headerH + ctrlH - 1, 1, c.border);
 
         const addBtn = (id, bx, by, bw, bh, tooltip) => {
             this.buttons.push({ id, x: bx, y: by, w: bw, h: bh, tooltip });
@@ -85,25 +78,22 @@ const HeaderBar = {
         addBtn("win_max", maxX, winY, winBtnW, winBtnH, "最大化 / 还原");
         addBtn("win_min", minX, winY, winBtnW, winBtnH, "最小化");
 
-        // Minimize
         if (this.hoverId === "win_min") gr.FillSolidRect(minX, winY, winBtnW, winBtnH, c.bgHover);
         gr.DrawLine(minX + S(13), winY + winBtnH / 2, minX + winBtnW - S(13), winY + winBtnH / 2, Sf(1.3), c.iconMain);
 
-        // Maximize / Restore
         if (this.hoverId === "win_max") gr.FillSolidRect(maxX, winY, winBtnW, winBtnH, c.bgHover);
         const sq = S(9);
         gr.DrawRect(maxX + Math.floor((winBtnW - sq) / 2), winY + Math.floor((winBtnH - sq) / 2), sq, sq, Sf(1.2), c.iconMain);
 
-        // Close
         const closeHover = this.hoverId === "win_close";
         if (closeHover) gr.FillSolidRect(closeX, winY, winBtnW, winBtnH, RGB(232, 17, 35));
         Icons.drawClose(gr, closeX + winBtnW / 2, winY + winBtnH / 2, Sf(4.6), closeHover ? RGB(255, 255, 255) : c.iconMain);
 
         // --- LEFT: Album Cover + Track Info ---
         const pad = S(14);
-        const coverSize = Math.min(S(64), h - S(16));
+        const coverSize = Math.min(S(64), headerH - S(16));
         const cx = x + pad;
-        const cy = y + Math.floor((h - coverSize) / 2);
+        const cy = y + Math.floor((headerH - coverSize) / 2);
         this.coverRect = { x: cx, y: cy, w: coverSize, h: coverSize };
 
         const artImg = this.nowPlayingMeta.handle
@@ -118,10 +108,9 @@ const HeaderBar = {
             gr.DrawRect(cx, cy, coverSize, coverSize, 1, c.border);
         }
 
-        const centerW = S(280);
-        const centerX = Math.floor(x + (w - centerW) / 2);
+        const leftBlockW = Math.min(S(290), Math.max(S(210), Math.floor(w * 0.24)));
         const infoX = cx + coverSize + S(12);
-        const infoW = Math.max(S(80), centerX - infoX - S(16));
+        const infoW = Math.max(S(90), leftBlockW - coverSize - S(26));
 
         const m = this.nowPlayingMeta;
         gr.GdiDrawText(m.title, Theme.fonts.titleLg, c.text, infoX, cy - S(2), infoW, S(21), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
@@ -131,111 +120,96 @@ const HeaderBar = {
             gr.GdiDrawText(m.specs, Theme.fonts.tiny, c.textMuted, infoX, cy + S(50), infoW, S(14), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
         }
 
-        // --- CENTER: Transport Controls ---
-        const midX = x + Math.floor(w / 2);
-        const mainBtnY = y + Math.floor(h * 0.42);
-        const subBtnY = y + Math.floor(h * 0.80);
-
-        const playR = S(21);
-        addBtn("play", midX - playR, mainBtnY - playR, playR * 2, playR * 2, "播放 / 暂停");
-        const playHover = this.hoverId === "play";
-        gr.SetSmoothingMode(4);
-        if (playHover) {
-            gr.FillEllipse(midX - playR, mainBtnY - playR, playR * 2, playR * 2, c.accentSoft);
-        }
-        gr.DrawEllipse(midX - playR, mainBtnY - playR, playR * 2, playR * 2, Sf(2), playHover ? c.accent : c.playCircleStroke);
-        const playCol = playHover ? c.accent : c.iconMain;
-        if (fb.IsPlaying && !fb.IsPaused) {
-            Icons.drawPause(gr, midX, mainBtnY, Sf(9), playCol);
-        } else {
-            Icons.drawPlay(gr, midX, mainBtnY, Sf(9), playCol);
-        }
-
-        const stopX = midX - S(56);
-        const sbR = S(16);
-        addBtn("stop", stopX - sbR, mainBtnY - sbR, sbR * 2, sbR * 2, "停止");
-        if (this.hoverId === "stop") gr.FillEllipse(stopX - sbR, mainBtnY - sbR, sbR * 2, sbR * 2, c.bgHover);
-        Icons.drawStop(gr, stopX, mainBtnY, Sf(7), this.hoverId === "stop" ? c.accent : c.iconMain);
-
-        const prevX = midX - S(98);
-        addBtn("prev", prevX - sbR, mainBtnY - sbR, sbR * 2, sbR * 2, "上一曲");
-        if (this.hoverId === "prev") gr.FillEllipse(prevX - sbR, mainBtnY - sbR, sbR * 2, sbR * 2, c.bgHover);
-        Icons.drawPrev(gr, prevX, mainBtnY, Sf(7.5), this.hoverId === "prev" ? c.accent : c.iconMain);
-
-        const nextX = midX + S(56);
-        addBtn("next", nextX - sbR, mainBtnY - sbR, sbR * 2, sbR * 2, "下一曲");
-        if (this.hoverId === "next") gr.FillEllipse(nextX - sbR, mainBtnY - sbR, sbR * 2, sbR * 2, c.bgHover);
-        Icons.drawNext(gr, nextX, mainBtnY, Sf(7.5), this.hoverId === "next" ? c.accent : c.iconMain);
-
-        const order = plman.PlaybackOrder;
-        const isRepeat = (order === 1 || order === 2);
-        const isShuffle = (order === 3 || order === 4 || order === 5 || order === 6);
-        const isSac = fb.StopAfterCurrent;
-
-        const repX = midX - S(48);
-        addBtn("repeat", repX - S(15), subBtnY - S(11), S(30), S(22), "循环播放");
-        Icons.drawRepeat(gr, repX, subBtnY, Sf(6.5), (isRepeat || this.hoverId === "repeat") ? c.accent : c.iconMuted);
-        if (order === 2) {
-            gr.GdiDrawText("1", Theme.fonts.tinyBold, c.accent, repX - S(5), subBtnY - S(6), S(10), S(12), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-        }
-
-        addBtn("sac", midX - S(20), subBtnY - S(11), S(40), S(22), "当前曲目后停止");
-        gr.GdiDrawText("SAC", Theme.fonts.tinyBold, (isSac || this.hoverId === "sac") ? c.accent : c.iconMuted, midX - S(20), subBtnY - S(11), S(40), S(22), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-
-        const shufX = midX + S(48);
-        addBtn("shuffle", shufX - S(15), subBtnY - S(11), S(30), S(22), "随机播放");
-        Icons.drawShuffle(gr, shufX, subBtnY, Sf(6.5), (isShuffle || this.hoverId === "shuffle") ? c.accent : c.iconMuted);
-
-        // --- RIGHT (below window buttons): Volume Slider + Theme Toggle + Menu ---
-        const rightEnd = x + w - S(14);
-        const ctrlY = y + Math.floor(h * 0.62);
+        // --- RIGHT (Row 2 ControlStrip right-aligned, vertically centered with transport controls!): Theme Toggle + Menu ---
+        const rightEnd = x + w - S(16);
+        const ctrlMidY = y + headerH + Math.floor(ctrlH / 2);
 
         const menuR = S(14);
         const menuX = rightEnd - menuR;
-        addBtn("menu", menuX - menuR, ctrlY - menuR, menuR * 2, menuR * 2, "菜单 / 设置");
-        if (this.hoverId === "menu") gr.FillRoundRect(menuX - menuR, ctrlY - menuR, menuR * 2, menuR * 2, S(6), S(6), c.bgHover);
-        Icons.drawMenu(gr, menuX, ctrlY, Sf(6.5), this.hoverId === "menu" ? c.accent : c.iconMain);
+        addBtn("menu", menuX - menuR, ctrlMidY - menuR, menuR * 2, menuR * 2, "菜单 / 设置");
+        if (this.hoverId === "menu") gr.FillRoundRect(menuX - menuR, ctrlMidY - menuR, menuR * 2, menuR * 2, S(6), S(6), c.bgHover);
+        Icons.drawMenu(gr, menuX, ctrlMidY, Sf(6.5), this.hoverId === "menu" ? c.accent : c.iconMain);
 
         const themeBtnW = S(64);
         const themeBtnH = S(26);
         const themeBtnX = menuX - S(22) - themeBtnW;
-        const themeBtnY = ctrlY - Math.floor(themeBtnH / 2);
+        const themeBtnY = ctrlMidY - Math.floor(themeBtnH / 2);
         addBtn("theme", themeBtnX, themeBtnY, themeBtnW, themeBtnH, "切换明暗主题");
         const isDark = Theme.mode === "dark";
         const themeHover = this.hoverId === "theme";
         gr.SetSmoothingMode(4);
         gr.FillRoundRect(themeBtnX, themeBtnY, themeBtnW, themeBtnH, themeBtnH / 2, themeBtnH / 2, themeHover ? c.accentSoft : c.bgSubtle);
         gr.DrawRoundRect(themeBtnX, themeBtnY, themeBtnW, themeBtnH, themeBtnH / 2, themeBtnH / 2, Sf(1), themeHover ? c.accent : c.borderStrong);
-        Icons.drawSunMoon(gr, themeBtnX + S(14), ctrlY, Sf(6.2), isDark, themeHover ? c.accent : c.iconMain);
+        Icons.drawSunMoon(gr, themeBtnX + S(14), ctrlMidY, Sf(6.2), isDark, themeHover ? c.accent : c.iconMain);
         gr.GdiDrawText(isDark ? "浅色" : "深色", Theme.fonts.tiny, themeHover ? c.accentText : c.textSecondary, themeBtnX + S(25), themeBtnY, S(34), themeBtnH, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
-        const volW = S(92);
-        const volX = themeBtnX - S(14) - volW;
-        this.volRect = { x: volX, y: ctrlY - S(11), w: volW, h: S(22) };
+        // --- CENTER OF ROW 1: Reserved slot for Morphing Progress / Waveform Bar ---
+        // Generous horizontal span between Left Track Info and Right Window Controls!
+        const waveSlotX = x + leftBlockW + S(12);
+        const rightReserve = winBtnW * 3 + S(18);
+        const waveSlotW = Math.max(S(200), w - leftBlockW - rightReserve - S(24));
+        this.waveSlotRect = { x: waveSlotX, y: y, w: waveSlotW, h: headerH };
 
-        const muteX = volX - S(18);
-        addBtn("mute", muteX - S(13), ctrlY - S(13), S(26), S(26), "静音");
-        const muted = fb.Volume <= -99;
-        Icons.drawVolume(gr, muteX, ctrlY, Sf(6.8), (muted || this.hoverId === "mute") ? c.accent : c.iconMuted, muted);
+        // --- ROW 2 (ControlStrip): Centered Symmetric Transport Controls ---
+        // Layout: [Repeat]  [Prev]  [Stop]  (( Play/Pause ))  [Next]  [Shuffle]  [SAC]
+        const midX = x + Math.floor(w / 2);
+        const sbR = S(15);
 
-        const vLin = this.volToLinear(fb.Volume);
-        const trH = Math.max(3, S(4));
-        const trackY = ctrlY - Math.floor(trH / 2);
-        gr.FillRoundRect(volX, trackY, volW, trH, trH / 2, trH / 2, c.borderStrong);
-        const fillW = Math.max(0, Math.round(volW * vLin));
-        if (fillW > 0) {
-            gr.FillRoundRect(volX, trackY, fillW, trH, trH / 2, trH / 2, c.accent);
-        }
-        const thumbX = volX + fillW;
-        const thumbR = Sf(5.6);
+        // Big Play/Pause Circle (center)
+        const playR = S(18);
+        addBtn("play", midX - playR, ctrlMidY - playR, playR * 2, playR * 2, "播放 / 暂停");
+        const playHover = this.hoverId === "play";
         gr.SetSmoothingMode(4);
-        gr.FillEllipse(thumbX - thumbR, ctrlY - thumbR, thumbR * 2, thumbR * 2, c.accent);
-        gr.DrawEllipse(thumbX - thumbR, ctrlY - thumbR, thumbR * 2, thumbR * 2, Sf(1.5), c.bgHeader);
-    },
+        if (playHover) {
+            gr.FillEllipse(midX - playR, ctrlMidY - playR, playR * 2, playR * 2, c.accentSoft);
+        }
+        gr.DrawEllipse(midX - playR, ctrlMidY - playR, playR * 2, playR * 2, Sf(1.8), playHover ? c.accent : c.playCircleStroke);
+        const playCol = playHover ? c.accent : c.iconMain;
+        if (fb.IsPlaying && !fb.IsPaused) {
+            Icons.drawPause(gr, midX, ctrlMidY, Sf(8), playCol);
+        } else {
+            Icons.drawPlay(gr, midX, ctrlMidY, Sf(8), playCol);
+        }
 
-    setVolumeAt(x) {
-        const ratio = Math.max(0, Math.min(1, (x - this.volRect.x) / Math.max(1, this.volRect.w)));
-        fb.Volume = this.linearToVol(ratio);
+        // Left side of Play: Prev (-48), Stop (-88), Repeat (-128)
+        const prevX = midX - S(48);
+        addBtn("prev", prevX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, "上一曲");
+        if (this.hoverId === "prev") gr.FillEllipse(prevX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, c.bgHover);
+        Icons.drawPrev(gr, prevX, ctrlMidY, Sf(7), this.hoverId === "prev" ? c.accent : c.iconMain);
+
+        const stopX = midX - S(88);
+        addBtn("stop", stopX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, "停止");
+        if (this.hoverId === "stop") gr.FillEllipse(stopX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, c.bgHover);
+        Icons.drawStop(gr, stopX, ctrlMidY, Sf(6.5), this.hoverId === "stop" ? c.accent : c.iconMain);
+
+        const order = plman.PlaybackOrder;
+        const isRepeat = (order === 1 || order === 2);
+        const isShuffle = (order === 3 || order === 4 || order === 5 || order === 6);
+        const isSac = fb.StopAfterCurrent;
+
+        const repX = midX - S(128);
+        addBtn("repeat", repX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, "循环播放");
+        if (this.hoverId === "repeat") gr.FillEllipse(repX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, c.bgHover);
+        Icons.drawRepeat(gr, repX, ctrlMidY, Sf(6.5), (isRepeat || this.hoverId === "repeat") ? c.accent : c.iconMuted);
+        if (order === 2) {
+            gr.GdiDrawText("1", Theme.fonts.tinyBold, c.accent, repX - S(5), ctrlMidY - S(6), S(10), S(12), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        }
+
+        // Right side of Play: Next (+48), Shuffle (+88), SAC (+128) — exact mirror spacing!
+        const nextX = midX + S(48);
+        addBtn("next", nextX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, "下一曲");
+        if (this.hoverId === "next") gr.FillEllipse(nextX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, c.bgHover);
+        Icons.drawNext(gr, nextX, ctrlMidY, Sf(7), this.hoverId === "next" ? c.accent : c.iconMain);
+
+        const shufX = midX + S(88);
+        addBtn("shuffle", shufX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, "随机播放");
+        if (this.hoverId === "shuffle") gr.FillEllipse(shufX - sbR, ctrlMidY - sbR, sbR * 2, sbR * 2, c.bgHover);
+        Icons.drawShuffle(gr, shufX, ctrlMidY, Sf(6.5), (isShuffle || this.hoverId === "shuffle") ? c.accent : c.iconMuted);
+
+        const sacX = midX + S(128);
+        addBtn("sac", sacX - S(18), ctrlMidY - S(12), S(36), S(24), "当前曲目后停止");
+        if (this.hoverId === "sac") gr.FillRoundRect(sacX - S(18), ctrlMidY - S(12), S(36), S(24), S(12), S(12), c.bgHover);
+        gr.GdiDrawText("SAC", Theme.fonts.tinyBold, (isSac || this.hoverId === "sac") ? c.accent : c.iconMuted, sacX - S(18), ctrlMidY - S(12), S(36), S(24), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     },
 
     openAppMenu(x, y) {
@@ -287,14 +261,12 @@ const HeaderBar = {
         }
     },
 
-    onMouseDown(x, y) {
-        if (!pointInRect(x, y, this.rect)) return false;
+    inHeaderOrCtrl(x, y) {
+        return pointInRect(x, y, this.rect) || pointInRect(x, y, this.ctrlRect);
+    },
 
-        if (pointInRect(x, y, this.volRect)) {
-            this.draggingVol = true;
-            this.setVolumeAt(x);
-            return true;
-        }
+    onMouseDown(x, y) {
+        if (!this.inHeaderOrCtrl(x, y)) return false;
 
         if (pointInRect(x, y, this.coverRect)) {
             if (fb.IsPlaying) fb.RunMainMenuCommand("Playback/Seek/Jump to playing item");
@@ -316,7 +288,6 @@ const HeaderBar = {
                     case "stop": fb.Stop(); break;
                     case "prev": fb.Prev(); break;
                     case "next": fb.Next(); break;
-                    case "mute": fb.VolumeMute(); break;
                     case "sac": fb.StopAfterCurrent = !fb.StopAfterCurrent; break;
                     case "repeat":
                         if (plman.PlaybackOrder === 1) plman.PlaybackOrder = 2;
@@ -338,18 +309,20 @@ const HeaderBar = {
             }
         }
 
-        // Empty header area: drag to move frameless window
-        try {
-            if (fb.Window && typeof fb.Window.MoveStart === "function") {
-                fb.Window.MoveStart();
-            }
-        } catch (e) {}
+        // Drag empty header area to move frameless window
+        if (pointInRect(x, y, this.rect)) {
+            try {
+                if (fb.Window && typeof fb.Window.MoveStart === "function") {
+                    fb.Window.MoveStart();
+                }
+            } catch (e) {}
+        }
         return true;
     },
 
     onDoubleClick(x, y) {
         if (!pointInRect(x, y, this.rect)) return false;
-        if (pointInRect(x, y, this.volRect) || pointInRect(x, y, this.coverRect)) return false;
+        if (pointInRect(x, y, this.coverRect)) return false;
         for (const b of this.buttons) {
             if (pointInRect(x, y, b)) return false;
         }
@@ -361,12 +334,8 @@ const HeaderBar = {
     },
 
     onMouseMove(x, y) {
-        if (this.draggingVol) {
-            this.setVolumeAt(x);
-            return true;
-        }
         let nextHover = null;
-        if (pointInRect(x, y, this.rect)) {
+        if (this.inHeaderOrCtrl(x, y)) {
             for (const b of this.buttons) {
                 if (pointInRect(x, y, b)) {
                     nextHover = b.id;
@@ -382,20 +351,10 @@ const HeaderBar = {
     },
 
     onMouseUp() {
-        if (this.draggingVol) {
-            this.draggingVol = false;
-            return true;
-        }
         return false;
     },
 
     onWheel(x, y, step) {
-        if (pointInRect(x, y, this.volRect)) {
-            const cur = this.volToLinear(fb.Volume);
-            const next = Math.max(0, Math.min(1, cur + step * 0.05));
-            fb.Volume = this.linearToVol(next);
-            return true;
-        }
         return false;
     }
 };

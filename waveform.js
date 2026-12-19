@@ -263,7 +263,7 @@ const WaveformBar = {
     },
 
     getTrackBounds() {
-        const padX = S(16);
+        const padX = (this.style === "morph") ? S(12) : S(16);
         if (this.style === "capsule") {
             const sideTimeW = S(48);
             return {
@@ -277,9 +277,15 @@ const WaveformBar = {
         };
     },
 
+    getBaseY() {
+        // Inside the spacious top header slot, baseline sits near the lower-middle
+        // so the upward 28px waveform + 22px floating capsule fit comfortably inside the header with zero clipping!
+        return this.rect.y + this.rect.h - S(24);
+    },
+
     getHotRect() {
         if (this.style === "morph") {
-            const baseY = this.rect.y + S(8);
+            const baseY = this.getBaseY();
             const halfHot = S(12); // 24px vertical trigger hot zone
             return {
                 x: this.rect.x,
@@ -325,15 +331,11 @@ const WaveformBar = {
     // ========================================================================
     drawMorph(gr, x, y, w, h, progress, leftTime, rightTime) {
         const c = Theme.c;
-        const padX = S(16);
+        const padX = S(12);
         const innerX = x + padX;
         const innerW = Math.max(S(40), w - padX * 2);
 
-        // Resting slot background & bottom hairline
-        gr.FillSolidRect(x, y, w, h, c.bgWave);
-        gr.DrawLine(x, y + h - 1, x + w, y + h - 1, 1, c.border);
-
-        const baseY = y + S(8); // Fixed baseline track Y (never moves!)
+        const baseY = this.getBaseY(); // Fixed baseline track Y inside header slot (never moves!)
         const trackH = Math.max(3, S(3.5));
         const trackTop = Math.round(baseY - trackH / 2);
         const dotR = Sf(5.5); // 11px diameter solid orange dot
@@ -342,18 +344,6 @@ const WaveformBar = {
         const uiEase = this.easeOutCubic(this.uiProgress);
         const waveEase = this.easeOutCubic(this.waveProgress);
         const maxWaveH = S(28); // 24-32px peak height
-
-        // Soft overlay backdrop behind rising waveform so header content never clashes visually
-        if (waveEase > 0.01) {
-            const bgRise = Math.round((maxWaveH + S(10)) * waveEase);
-            const overlayTop = baseY - bgRise;
-            gr.FillGradRect(
-                x, overlayTop, w, bgRise,
-                90,
-                withAlpha(c.bgHeader, 0),
-                withAlpha(c.bgHeader, Math.round(238 * waveEase))
-            );
-        }
 
         // 1. Upward single-direction rounded waveform bars (interactive state only, NO reflection, NO hover preview color)
         let currentWavePeak = 0;

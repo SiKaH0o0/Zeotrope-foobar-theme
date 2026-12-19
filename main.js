@@ -23,8 +23,8 @@ include(THEME_ROOT + "ui_bottom.js");
 window.DlgCode = 0x0004 | 0x0080; // DLGC_WANTALLKEYS | DLGC_WANTCHARS
 
 const LAYOUT = {
-    headerH: 84,
-    waveH: 56,
+    headerH: 88,
+    ctrlH: 46,
     bottomH: 34
 };
 
@@ -55,16 +55,17 @@ function on_paint(gr) {
     gr.SetTextRenderingHint(5); // ClearType
 
     const headerH = S(LAYOUT.headerH);
-    const waveH = WaveformBar.getHeight();
+    const ctrlH = S(LAYOUT.ctrlH);
     const bottomH = S(LAYOUT.bottomH);
-    const bodyY = headerH + waveH;
+    const bodyY = headerH + ctrlH;
     const bodyH = Math.max(0, h - bodyY - bottomH);
 
-    HeaderBar.draw(gr, 0, 0, w, headerH);
+    HeaderBar.draw(gr, 0, 0, w, headerH, ctrlH);
     BodyView.draw(gr, 0, bodyY, w, bodyH);
     BottomBar.draw(gr, 0, h - bottomH, w, bottomH);
-    // Draw WaveformBar LAST so its morphing upward waveform & time capsule float cleanly on top with zero layout jump
-    WaveformBar.draw(gr, 0, headerH, w, waveH);
+    // Draw WaveformBar LAST in the spacious center slot of the top header
+    const ws = HeaderBar.waveSlotRect;
+    WaveformBar.draw(gr, ws.x, ws.y, ws.w, ws.h);
 }
 
 function on_size(w, h) {
