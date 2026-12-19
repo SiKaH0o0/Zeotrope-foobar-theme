@@ -40,23 +40,6 @@ try {
     }
 } catch (e) {}
 
-// One-time auto-hide of native Columns UI toolbars & bottom status bar/pane
-if (window.InstanceType === 0) {
-    if (!window.GetProperty("AmberStudio.AutoHidNativeBars", false)) {
-        window.SetProperty("AmberStudio.AutoHidNativeBars", true);
-        setTimeout(() => {
-            try { fb.RunMainMenuCommand("View/Show toolbars"); } catch (e) {}
-        }, 150);
-    }
-    if (!window.GetProperty("AmberStudio.AutoHidBottomBarsV2", false)) {
-        window.SetProperty("AmberStudio.AutoHidBottomBarsV2", true);
-        setTimeout(() => {
-            try { fb.RunMainMenuCommand("View/Show status bar"); } catch (e) {}
-            try { fb.RunMainMenuCommand("View/Show status pane"); } catch (e) {}
-        }, 180);
-    }
-}
-
 // Initialize modules
 Theme.init();
 WaveformBar.init();
