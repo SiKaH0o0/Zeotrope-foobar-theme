@@ -251,7 +251,7 @@ const Theme = {
 
     rebuildScale() {
         this.scale = this.dpiScale * this.userZoom;
-        const fam = "Microsoft YaHei UI";
+        const fam = (this.lang === "zh") ? "Microsoft YaHei UI" : "Segoe UI";
         const numFam = "Segoe UI";
         const fs = (px) => Math.max(9, Math.round(px * this.scale));
         this.fonts = {

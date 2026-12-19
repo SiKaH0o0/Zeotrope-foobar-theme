@@ -11,13 +11,13 @@ window.DefineScript("Amber Studio", {
     features: { grab_focus: true, drag_n_drop: false }
 });
 
-const THEME_ROOT = fb.ProfilePath + "themes\\amber_studio\\";
-include(THEME_ROOT + "theme.js");
-include(THEME_ROOT + "library.js");
-include(THEME_ROOT + "waveform.js");
-include(THEME_ROOT + "ui_header.js");
-include(THEME_ROOT + "ui_body.js");
-include(THEME_ROOT + "ui_bottom.js");
+// Relative includes resolve from main.js's own directory, so users can clone/place the theme anywhere
+include("theme.js");
+include("library.js");
+include("waveform.js");
+include("ui_header.js");
+include("ui_body.js");
+include("ui_bottom.js");
 
 // Enable keyboard & IME events for Quick Search
 window.DlgCode = 0x0004 | 0x0080; // DLGC_WANTALLKEYS | DLGC_WANTCHARS
@@ -32,22 +32,29 @@ const LAYOUT = {
 try {
     if (fb.Window) {
         fb.Window.FrameStyle = 1; // FrameStyle.NoCaption
+        // For Default UI (InstanceType === 1), hide native menu & status bar via fb.Window directly
+        if (window.InstanceType === 1) {
+            fb.Window.MainMenuHidden = true;
+            fb.Window.StatusBarHidden = true;
+        }
     }
 } catch (e) {}
 
 // One-time auto-hide of native Columns UI toolbars & bottom status bar/pane
-if (!window.GetProperty("AmberStudio.AutoHidNativeBars", false)) {
-    window.SetProperty("AmberStudio.AutoHidNativeBars", true);
-    setTimeout(() => {
-        try { fb.RunMainMenuCommand("View/Show toolbars"); } catch (e) {}
-    }, 150);
-}
-if (!window.GetProperty("AmberStudio.AutoHidBottomBarsV2", false)) {
-    window.SetProperty("AmberStudio.AutoHidBottomBarsV2", true);
-    setTimeout(() => {
-        try { fb.RunMainMenuCommand("View/Show status bar"); } catch (e) {}
-        try { fb.RunMainMenuCommand("View/Show status pane"); } catch (e) {}
-    }, 180);
+if (window.InstanceType === 0) {
+    if (!window.GetProperty("AmberStudio.AutoHidNativeBars", false)) {
+        window.SetProperty("AmberStudio.AutoHidNativeBars", true);
+        setTimeout(() => {
+            try { fb.RunMainMenuCommand("View/Show toolbars"); } catch (e) {}
+        }, 150);
+    }
+    if (!window.GetProperty("AmberStudio.AutoHidBottomBarsV2", false)) {
+        window.SetProperty("AmberStudio.AutoHidBottomBarsV2", true);
+        setTimeout(() => {
+            try { fb.RunMainMenuCommand("View/Show status bar"); } catch (e) {}
+            try { fb.RunMainMenuCommand("View/Show status pane"); } catch (e) {}
+        }, 180);
+    }
 }
 
 // Initialize modules

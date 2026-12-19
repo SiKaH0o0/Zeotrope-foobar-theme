@@ -34,17 +34,15 @@
 
 ## 安装与使用
 
-1. 将本仓库克隆或复制到 foobar2000 配置目录：
-   ```text
-   <foobar2000>/profile/themes/amber_studio/
+1. 将本仓库克隆或下载到电脑上的**任意位置**（支持便携版与标准安装版，不限制目录名）：
+   ```powershell
+   git clone https://github.com/<your-username>/foobar2000-amber-studio.git
    ```
-2. 在 foobar2000 中（推荐 **Columns UI**）：
-   - 按 `Ctrl + P` → **Display → Columns UI → Layout**，将根面板设为单个 **JSplitter** 并点 **Apply**。
-   - *（注：首次加载时脚本会自动隐藏 Columns UI 原生工具栏与底部状态栏/状态面板以呈现纯净无边框效果；随时可在左下角 `≡` 菜单中重新切换显示。）*
-3. 右键 JSplitter 面板（已加载脚本时按 `Shift + 右键`）→ **Configure...** → **Script source → File**，选择：
-   ```text
-   <foobar2000>/profile/themes/amber_studio/main.js
-   ```
+2. 在 foobar2000 中添加单个 **JSplitter** 面板（Columns UI 或 Default UI 均可）：
+   - **Columns UI**：按 `Ctrl + P` → **Display → Columns UI → Layout**，将根面板设为单个 **JSplitter** 并点 **Apply**。
+   - **Default UI**：开启 **View → Layout → Enable layout editing mode**，右键主区域 → **Replace UI Element → JSplitter**，再关闭编辑模式。
+   - *（首次加载时脚本会自动隐藏原生工具栏与状态栏以呈现纯净无边框效果；随时可在左下角 `≡` 菜单中重新切换显示。）*
+3. 右键 JSplitter 面板（已加载脚本时按 `Shift + 右键`）→ **Configure...** → **Script source → File**，选择刚才下载目录里的 `main.js`。
 4. 点击 **OK** 即可生效。
 
 ## 目录结构

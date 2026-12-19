@@ -34,18 +34,15 @@ Amber Studio blends **AIMP**'s crisp warm-orange 3-column layout with **MusicBee
 
 ## Installation
 
-1. Clone or copy this repository into your foobar2000 profile `themes` folder:
-   ```text
-   <foobar2000>/profile/themes/amber_studio/
+1. Clone or download this repository **anywhere** on your PC (works with both portable and standard foobar2000 installs—no fixed folder name required):
+   ```powershell
+   git clone https://github.com/<your-username>/foobar2000-amber-studio.git
    ```
-2. In foobar2000 (**Columns UI** recommended):
-   - Open **Preferences (`Ctrl + P`) → Display → Columns UI → Layout**.
-   - Set the root panel to a single **JSplitter** panel and click **Apply**.
-   - *(Note: On first launch, Amber Studio automatically hides Columns UI's native toolbars and status bars for a clean frameless look; you can toggle them back anytime from the bottom-left `≡` menu.)*
-3. Right-click the JSplitter panel (or `Shift + Right-click` if a script is already loaded) → **Configure...** → **Script source → File**, and select:
-   ```text
-   <foobar2000>/profile/themes/amber_studio/main.js
-   ```
+2. In foobar2000 (**Columns UI** or **Default UI**):
+   - **Columns UI**: Open **Preferences (`Ctrl + P`) → Display → Columns UI → Layout**, set the root panel to a single **JSplitter** panel, and click **Apply**.
+   - **Default UI**: Enable **View → Layout → Enable layout editing mode**, right-click the main area → **Replace UI Element → JSplitter**, then exit layout editing mode.
+   - *(On first load, Amber Studio automatically hides native toolbars and status bars for a clean frameless look; you can toggle them back anytime from the bottom-left `≡` menu.)*
+3. Right-click the JSplitter panel (or `Shift + Right-click` if a script is already loaded) → **Configure...** → **Script source → File**, and select `main.js` inside the cloned folder.
 4. Click **OK** to activate.
 
 ## Project Structure
