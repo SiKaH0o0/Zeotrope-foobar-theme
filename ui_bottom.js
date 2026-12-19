@@ -63,12 +63,12 @@ const BottomBar = {
         gr.FillSolidRect(x, y, w, h, c.bottomBg);
         gr.DrawLine(x, y, x + w, y, 1, c.bottomBorder);
 
-        // Left action buttons: + Import & Settings
+        // Left action buttons: + Import & Menu (≡)
         this.addBtnRect = { x: x + S(10), y: y + S(4), w: S(74), h: h - S(8) };
         gr.GdiDrawText(T("btnImport"), Theme.fonts.small, c.bottomText, this.addBtnRect.x, this.addBtnRect.y, this.addBtnRect.w, this.addBtnRect.h, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 
-        this.prefBtnRect = { x: this.addBtnRect.x + this.addBtnRect.w + S(6), y: y + S(4), w: S(66), h: h - S(8) };
-        gr.GdiDrawText(T("btnSettings"), Theme.fonts.small, c.bottomText, this.prefBtnRect.x, this.prefBtnRect.y, this.prefBtnRect.w, this.prefBtnRect.h, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        this.prefBtnRect = { x: this.addBtnRect.x + this.addBtnRect.w + S(4), y: y + S(4), w: S(34), h: h - S(8) };
+        Icons.drawMenu(gr, this.prefBtnRect.x + this.prefBtnRect.w / 2, y + h / 2, Sf(6.8), c.bottomText);
 
         // Right Quick Search box
         const inW = Math.min(S(290), Math.max(S(160), Math.floor(w * 0.26)));
