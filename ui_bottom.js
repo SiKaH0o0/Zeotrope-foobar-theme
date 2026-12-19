@@ -63,12 +63,12 @@ const BottomBar = {
         gr.FillSolidRect(x, y, w, h, c.bottomBg);
         gr.DrawLine(x, y, x + w, y, 1, c.bottomBorder);
 
-        // Left action buttons: + Import & Menu (≡)
-        this.addBtnRect = { x: x + S(10), y: y + S(4), w: S(74), h: h - S(8) };
-        gr.GdiDrawText(T("btnImport"), Theme.fonts.small, c.bottomText, this.addBtnRect.x, this.addBtnRect.y, this.addBtnRect.w, this.addBtnRect.h, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        // Left action buttons: Menu (≡) & + Import
+        this.prefBtnRect = { x: x + S(8), y: y + S(3), w: S(38), h: h - S(6) };
+        Icons.drawMenu(gr, this.prefBtnRect.x + this.prefBtnRect.w / 2, y + h / 2, Sf(8.6), c.bottomText);
 
-        this.prefBtnRect = { x: this.addBtnRect.x + this.addBtnRect.w + S(4), y: y + S(4), w: S(34), h: h - S(8) };
-        Icons.drawMenu(gr, this.prefBtnRect.x + this.prefBtnRect.w / 2, y + h / 2, Sf(6.8), c.bottomText);
+        this.addBtnRect = { x: this.prefBtnRect.x + this.prefBtnRect.w + S(4), y: y + S(4), w: S(76), h: h - S(8) };
+        gr.GdiDrawText(T("btnImport"), Theme.fonts.small, c.bottomText, this.addBtnRect.x, this.addBtnRect.y, this.addBtnRect.w, this.addBtnRect.h, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 
         // Right Quick Search box
         const inW = Math.min(S(290), Math.max(S(160), Math.floor(w * 0.26)));
@@ -119,7 +119,7 @@ const BottomBar = {
         // Center stats
         const stats = `${Library.allTracks.length} ${T("tracksUnit")}  ·  ${formatTime(Library.totalDuration)}` +
             (Library.totalBytes > 0 ? `  ·  ${formatBytes(Library.totalBytes)}` : "");
-        const leftEnd = this.prefBtnRect.x + this.prefBtnRect.w + S(12);
+        const leftEnd = this.addBtnRect.x + this.addBtnRect.w + S(12);
         const statsW = Math.max(S(60), inX - leftEnd - S(12));
         gr.GdiDrawText(stats, Theme.fonts.small, c.bottomText, leftEnd, y, statsW, h, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
     },
