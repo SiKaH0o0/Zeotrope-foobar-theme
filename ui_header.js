@@ -67,13 +67,13 @@ const HeaderBar = {
         };
 
         // --- TOP-RIGHT: Theme Icon (Sun/Moon) + Frameless Window Controls (— □ ×) ---
-        const winBtnW = S(36);
-        const winBtnH = S(28);
+        const winBtnW = S(46);
+        const winBtnH = S(36);
         const winY = y;
         const closeX = x + w - winBtnW;
         const maxX = closeX - winBtnW;
         const minX = maxX - winBtnW;
-        const themeX = minX - winBtnW - S(6);
+        const themeX = minX - winBtnW - S(8);
 
         addBtn("theme", themeX, winY, winBtnW, winBtnH, "切换明暗主题");
         addBtn("win_close", closeX, winY, winBtnW, winBtnH, "关闭");
@@ -85,21 +85,21 @@ const HeaderBar = {
         const themeHover = this.hoverId === "theme";
         const themeBg = themeHover ? c.bgHover : c.bgHeader;
         if (themeHover) gr.FillSolidRect(themeX, winY, winBtnW, winBtnH, c.bgHover);
-        Icons.drawSunMoon(gr, themeX + winBtnW / 2, winY + winBtnH / 2, Sf(7.2), isDark, themeHover ? c.accent : c.iconMain, themeBg);
+        Icons.drawSunMoon(gr, themeX + winBtnW / 2, winY + winBtnH / 2, Sf(9.5), isDark, themeHover ? c.accent : c.iconMain, themeBg);
 
         // Subtle divider between theme icon and window controls
-        gr.DrawLine(minX - S(3), winY + S(7), minX - S(3), winY + winBtnH - S(7), 1, c.divider);
+        gr.DrawLine(minX - S(4), winY + S(9), minX - S(4), winY + winBtnH - S(9), 1, c.divider);
 
         if (this.hoverId === "win_min") gr.FillSolidRect(minX, winY, winBtnW, winBtnH, c.bgHover);
-        gr.DrawLine(minX + S(13), winY + winBtnH / 2, minX + winBtnW - S(13), winY + winBtnH / 2, Sf(1.3), c.iconMain);
+        gr.DrawLine(minX + S(16), winY + winBtnH / 2, minX + winBtnW - S(16), winY + winBtnH / 2, Sf(1.6), c.iconMain);
 
         if (this.hoverId === "win_max") gr.FillSolidRect(maxX, winY, winBtnW, winBtnH, c.bgHover);
-        const sq = S(9);
-        gr.DrawRect(maxX + Math.floor((winBtnW - sq) / 2), winY + Math.floor((winBtnH - sq) / 2), sq, sq, Sf(1.2), c.iconMain);
+        const sq = S(11);
+        gr.DrawRect(maxX + Math.floor((winBtnW - sq) / 2), winY + Math.floor((winBtnH - sq) / 2), sq, sq, Sf(1.5), c.iconMain);
 
         const closeHover = this.hoverId === "win_close";
         if (closeHover) gr.FillSolidRect(closeX, winY, winBtnW, winBtnH, RGB(232, 17, 35));
-        Icons.drawClose(gr, closeX + winBtnW / 2, winY + winBtnH / 2, Sf(4.6), closeHover ? RGB(255, 255, 255) : c.iconMain);
+        Icons.drawClose(gr, closeX + winBtnW / 2, winY + winBtnH / 2, Sf(5.8), closeHover ? RGB(255, 255, 255) : c.iconMain);
 
         // --- LEFT: Album Cover + Track Info (enlarged) ---
         const pad = S(16);
