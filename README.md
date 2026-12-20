@@ -24,8 +24,18 @@
 ## Status & Disclaimer
 
 - **Current stage**: v2 architecture prototype / active iteration.
-- **About screenshots**: Note that older screenshots inside `screenshots/` show the earlier v1 layout while v2 is still stabilizing.
+- **About previews**: Screenshots below are rendered previews of the current v2 design (light mode with the custom context menu, dark mode with the expanded morphing waveform, and the Zoetrope detail overlay). Actual appearance may vary slightly by DPI, system fonts, and your library covers/tags.
 - **Stability**: Not yet recommended as a zero-maintenance daily driver.
+
+## Previews
+
+<p align="center">
+  <img src="screenshots/light.png" alt="Zeotrope v2 Light Mode with Custom Context Menu" width="49%" />
+  <img src="screenshots/dark.png" alt="Zeotrope v2 Dark Mode with Morphing Waveform" width="49%" />
+</p>
+<p align="center">
+  <img src="screenshots/zoetrope.png" alt="Zeotrope v2 Immersive Cover and Lyrics Overlay" width="98.5%" />
+</p>
 
 ---
 
@@ -39,6 +49,7 @@
     - Single-track folders appear below directly with their own cover, title, and muted artist.
     - The currently playing track's folder auto-expands downward in place with subtle indentation; others stay collapsed.
     - Hover any folder for quick actions: **Favorite folder (Heart)**, **Replace playlist & play**, and **Append (`+`)**.
+    - Right-click any folder, track, or playlist row to open a **custom rounded context menu (`ui_menu.js`)** with a red **`Remove`** option (safely removes items from playlists and hides them in Zeotrope Media Library view — **never deletes audio files from disk**; hidden items can be restored from the bottom-left **`⚙`** menu).
   - **Center — Spacious Current Playlist (`ui_playlist.js`)**: Cover on the left, title & muted artist, duration on the right (with non-overlapping favorite heart). Hover reveals **Heart** and **Remove (`×`)**. Supports **vertical drag-to-reorder** with edge auto-scroll and `UndoBackup`.
   - **Bottom — Streaming-Style Player Bar (`ui_player.js`)**: Left cover/title/artist (click to open Zoetrope view); centered symmetric **Heart · Prev · Play/Pause · Next · Playback Mode** (`List Repeat / Single Repeat / Shuffle`); right minimal mute toggle & volume slider.
   - **Top Edge — Morphing Waveform Seekbar (`waveform.js`)**: Thin baseline at rest; hover (`90ms` debounce) or drag smoothly raises a single-direction rounded audio waveform and floating time capsule (`200ms easeOutCubic`) with zero layout shift. Includes 5 selectable styles in the gear menu.
@@ -79,6 +90,7 @@ git clone https://github.com/meelo-shi/Zeotrope-foobar-theme.git Zeotrope
 | Previous / Next frame (in Zoetrope view) | `←` / `→` or scroll over the cover |
 | Close Zoetrope view / search | `Esc` |
 | Settings & Import menu | Bottom-left **`⚙`** button or right-click empty area |
+| Custom context menu (with safe `Remove`) | Right-click any folder, track, or playlist row |
 | Native JSplitter panel settings | `Shift + Right-click` |
 
 ## File Structure
@@ -93,7 +105,8 @@ git clone https://github.com/meelo-shi/Zeotrope-foobar-theme.git Zeotrope
 ├── ui_sidebar.js   # Collapsible folder/single library sidebar + IME search
 ├── ui_playlist.js  # Spacious playlist with hover Heart/× & drag-to-reorder
 ├── ui_player.js    # Bottom streaming player bar (Heart/Prev/Play/Next/Mode/Vol)
-└── ui_zoetrope.js  # Sliding film-strip song-detail overlay (74% cover / 26% lyrics)
+├── ui_zoetrope.js  # Sliding film-strip song-detail overlay (74% cover / 26% lyrics)
+└── ui_menu.js      # Custom rounded floating context menu (with red Remove action)
 ```
 
 ## License

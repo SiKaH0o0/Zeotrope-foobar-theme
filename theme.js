@@ -75,6 +75,8 @@ const THEMES = {
         playBtnFg: RGB(255, 255, 255),
         playBtnHover: RGB(232, 138, 46),
         heartActive: RGB(232, 93, 74),
+        danger: RGB(220, 68, 56),
+        dangerBg: RGBA(220, 68, 56, 22),
         waveBg: RGB(214, 212, 208),
         wavePlayed: RGB(232, 138, 46),
         folderBg: RGB(238, 232, 223),
@@ -119,6 +121,8 @@ const THEMES = {
         playBtnFg: RGB(18, 20, 24),
         playBtnHover: RGB(240, 147, 54),
         heartActive: RGB(238, 102, 86),
+        danger: RGB(242, 98, 86),
+        dangerBg: RGBA(242, 98, 86, 32),
         waveBg: RGB(66, 71, 80),
         wavePlayed: RGB(240, 147, 54),
         folderBg: RGB(36, 33, 29),
@@ -194,6 +198,11 @@ const I18N = {
         tipReplacePlay: "Replace playlist & play",
         tipAppend: "Append to playlist",
         tipRemove: "Remove from playlist",
+        menuPlayNow: "Play now",
+        menuOpenZoetrope: "Open Zoetrope view",
+        menuRemoveFromLib: "Remove",
+        menuRestoreHidden: "Restore hidden items",
+        menuMoreNative: "Properties & more...",
         tipModeDefault: "Sequential (Default)",
         tipModeRepeatList: "Repeat playlist",
         tipModeRepeatOne: "Repeat track",
@@ -252,6 +261,11 @@ const I18N = {
         tipReplacePlay: "替换播放列表并播放",
         tipAppend: "添加到当前播放列表",
         tipRemove: "从播放列表移除",
+        menuPlayNow: "立即播放",
+        menuOpenZoetrope: "打开走马灯详情",
+        menuRemoveFromLib: "移除",
+        menuRestoreHidden: "恢复已隐藏曲目",
+        menuMoreNative: "属性与更多...",
         tipModeDefault: "顺序播放 (默认)",
         tipModeRepeatList: "列表循环",
         tipModeRepeatOne: "单曲循环",
@@ -638,6 +652,21 @@ const Icons = {
         const lw = Sf(1.8);
         gr.DrawLine(cx - r, cy + r * 0.35, cx, cy - r * 0.48, lw, col);
         gr.DrawLine(cx, cy - r * 0.48, cx + r, cy + r * 0.35, lw, col);
+    },
+
+    drawTrash(gr, cx, cy, r, col) {
+        gr.SetSmoothingMode(4);
+        const lw = Sf(1.45);
+        const tw = r * 1.18;
+        const topY = cy - r * 0.46;
+        const botY = cy + r * 0.78;
+        gr.DrawLine(cx - tw * 0.62, topY, cx + tw * 0.62, topY, lw, col);
+        gr.DrawLine(cx - tw * 0.24, topY - r * 0.26, cx + tw * 0.24, topY - r * 0.26, lw, col);
+        gr.DrawLine(cx - tw * 0.44, topY, cx - tw * 0.36, botY, lw, col);
+        gr.DrawLine(cx + tw * 0.44, topY, cx + tw * 0.36, botY, lw, col);
+        gr.DrawLine(cx - tw * 0.36, botY, cx + tw * 0.36, botY, lw, col);
+        gr.DrawLine(cx - tw * 0.14, topY + r * 0.3, cx - tw * 0.12, botY - r * 0.22, Sf(1.1), col);
+        gr.DrawLine(cx + tw * 0.14, topY + r * 0.3, cx + tw * 0.12, botY - r * 0.22, Sf(1.1), col);
     },
 
     drawCoverPlaceholder(gr, x, y, w, h, radius) {

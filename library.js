@@ -404,6 +404,83 @@ const Library = {
     fallbackPool: new Map(),
     _preserveFallbackUntil: 0,
     usingPlaylistFallback: false,
+    // Tracks explicitly removed from Zeotrope view when backed by foobar2000 Media Library (never deletes disk files)
+    hiddenKeys: new Set(),
+
+    initHidden() {
+        this.hiddenKeys.clear();
+        try {
+            const raw = window.GetProperty("Zeotrope.HiddenKeys", "[]");
+            const arr = JSON.parse(raw);
+            if (Array.isArray(arr)) {
+                for (const k of arr) {
+                    if (typeof k === "string" && k) this.hiddenKeys.add(k);
+                }
+            }
+        } catch (e) {}
+    },
+
+    saveHidden() {
+        try {
+            window.SetProperty("Zeotrope.HiddenKeys", JSON.stringify(Array.from(this.hiddenKeys)));
+        } catch (e) {}
+    },
+
+    restoreHidden() {
+        if (this.hiddenKeys.size === 0) return;
+        this.hiddenKeys.clear();
+        this.saveHidden();
+        this.rebuild(true);
+    },
+
+    /**
+     * Safely remove tracks from Zeotrope without touching disk files:
+     * - Removes matching items from all playlists (undoable per playlist).
+     * - In Media Library mode, also adds them to hiddenKeys so they disappear from the sidebar immediately.
+     */
+    removeTracksFromLibrary(tracks) {
+        if (!tracks || tracks.length === 0) return;
+        const targetKeys = new Set();
+        for (const t of tracks) {
+            const k = t.key || trackKeyOf(t.handle || t);
+            if (k) targetKeys.add(k);
+        }
+        if (targetKeys.size === 0) return;
+
+        // Cancel replace-pool preservation so rebuild reflects the deletion immediately.
+        this._preserveFallbackUntil = 0;
+
+        for (let p = 0; p < plman.PlaylistCount; p++) {
+            let items = null;
+            try { items = plman.GetPlaylistItems(p); } catch (e) { continue; }
+            let hasMatch = false;
+            for (let i = 0; i < items.Count; i++) {
+                if (targetKeys.has(trackKeyOf(items[i]))) { hasMatch = true; break; }
+            }
+            if (!hasMatch) continue;
+            try {
+                plman.UndoBackup(p);
+                plman.ClearPlaylistSelection(p);
+                for (let i = 0; i < items.Count; i++) {
+                    if (targetKeys.has(trackKeyOf(items[i]))) {
+                        plman.SetPlaylistSelectionSingle(p, i, true);
+                    }
+                }
+                plman.RemovePlaylistSelection(p, false);
+            } catch (e) {}
+        }
+
+        if (!this.usingPlaylistFallback) {
+            for (const k of targetKeys) this.hiddenKeys.add(k);
+            this.saveHidden();
+        }
+        for (const k of targetKeys) {
+            this.fallbackPool.delete(k);
+            Favorites.keys.delete(k);
+        }
+        Favorites.save();
+        this.rebuild(true);
+    },
 
     collectHandles(forceFresh) {
         this.usingPlaylistFallback = false;
@@ -466,6 +543,8 @@ const Library = {
         const byDir = new Map();
         for (let i = 0; i < count; i++) {
             const h = handles[i];
+            const k = trackKeyOf(h);
+            if (!this.usingPlaylistFallback && this.hiddenKeys.has(k)) continue;
             const info = extractDirAndName(h);
             const fallbackTitle = (h.Path || h.RawPath || "").replace(/^.*[\\\/]/, "").replace(/\.[^.]+$/, "");
             const title = (titlesArr[i] || fallbackTitle || "Unknown").trim();
@@ -474,7 +553,7 @@ const Library = {
             const trackNo = parseInt(trackNosArr[i], 10) || 0;
             const discNo = parseInt(discNosArr[i], 10) || 1;
             const track = {
-                key: trackKeyOf(h),
+                key: k,
                 handle: h,
                 title,
                 artist,

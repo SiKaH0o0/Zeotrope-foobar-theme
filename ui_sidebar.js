@@ -521,27 +521,108 @@ const Sidebar = {
         if (this.collapsed || !pointInRect(x, y, this.rect)) return false;
         for (const r of this.rows) {
             if (!pointInRect(x, y, r)) continue;
-            const menu = window.CreatePopupMenu();
             if (r.type === "folder") {
                 const f = r.data.folder;
                 const fullTracks = f.fullTracks || f.tracks;
-                menu.AppendMenuItem(0, 1, T("tipReplacePlay"));
-                menu.AppendMenuItem(0, 2, T("tipAppend"));
-                menu.AppendMenuItem(0, 3, Favorites.hasAll(fullTracks) ? T("tipUnfav") : T("tipFav"));
-                const picked = menu.TrackPopupMenu(x, y);
-                if (picked === 1) Library.replacePlaylistWithTracks(fullTracks, 0);
-                else if (picked === 2) Library.appendTracksToPlaylist(fullTracks);
-                else if (picked === 3) Favorites.toggleMany(fullTracks);
-                window.Repaint();
+                const allFav = Favorites.hasAll(fullTracks);
+                ContextMenu.open(x, y, [
+                    {
+                        label: T("tipReplacePlay"),
+                        icon: "replace",
+                        onClick: () => {
+                            Library.expandedOverrides.set(f.dir, true);
+                            Library.replacePlaylistWithTracks(fullTracks, 0);
+                            window.Repaint();
+                        }
+                    },
+                    {
+                        label: T("tipAppend"),
+                        icon: "plus",
+                        onClick: () => {
+                            Library.appendTracksToPlaylist(fullTracks);
+                            window.Repaint();
+                        }
+                    },
+                    {
+                        label: allFav ? T("tipUnfav") : T("tipFav"),
+                        icon: allFav ? "heart_filled" : "heart",
+                        onClick: () => {
+                            Favorites.toggleMany(fullTracks);
+                            window.Repaint();
+                        }
+                    },
+                    { separator: true },
+                    {
+                        label: T("menuRemoveFromLib"),
+                        icon: "trash",
+                        danger: true,
+                        onClick: () => {
+                            Library.removeTracksFromLibrary(fullTracks);
+                            PlaylistView.rebuild();
+                            window.Repaint();
+                        }
+                    }
+                ]);
                 return true;
             }
             const tr = r.data.track;
-            const handles = fb.CreateHandleList(tr.handle);
-            const ctx = fb.CreateContextMenuManager();
-            ctx.InitContext(handles);
-            ctx.BuildMenu(menu, 1);
-            const idx = menu.TrackPopupMenu(x, y);
-            if (idx > 0) ctx.ExecuteByID(idx - 1);
+            const fav = Favorites.has(tr.key);
+            ContextMenu.open(x, y, [
+                {
+                    label: T("menuPlayNow"),
+                    icon: "play",
+                    onClick: () => {
+                        if (r.type === "child") {
+                            const fullTracks = r.data.folder.fullTracks || r.data.folder.tracks;
+                            const playIdx = Math.max(0, fullTracks.findIndex(t => t.key === tr.key));
+                            Library.replacePlaylistWithTracks(fullTracks, playIdx);
+                        } else {
+                            Library.playSingleOrInPlaylist(tr);
+                        }
+                        window.Repaint();
+                    }
+                },
+                {
+                    label: T("tipAppend"),
+                    icon: "plus",
+                    onClick: () => {
+                        Library.appendTracksToPlaylist([tr]);
+                        window.Repaint();
+                    }
+                },
+                {
+                    label: fav ? T("tipUnfav") : T("tipFav"),
+                    icon: fav ? "heart_filled" : "heart",
+                    onClick: () => {
+                        Favorites.toggle(tr.key);
+                        window.Repaint();
+                    }
+                },
+                {
+                    label: T("menuMoreNative"),
+                    icon: "more",
+                    onClick: () => {
+                        const handles = fb.CreateHandleList(tr.handle);
+                        const menu = window.CreatePopupMenu();
+                        const ctx = fb.CreateContextMenuManager();
+                        ctx.InitContext(handles);
+                        ctx.BuildMenu(menu, 1);
+                        const idx = menu.TrackPopupMenu(x, y);
+                        if (idx > 0) ctx.ExecuteByID(idx - 1);
+                    }
+                },
+                { separator: true },
+                {
+                    label: T("menuRemoveFromLib"),
+                    icon: "trash",
+                    danger: true,
+                    onClick: () => {
+                        Library.removeTracksFromLibrary([tr]);
+                        PlaylistView.rebuild();
+                        window.Repaint();
+                    }
+                }
+            ]);
             return true;
         }
         return false;

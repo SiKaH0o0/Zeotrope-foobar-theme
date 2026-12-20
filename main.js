@@ -24,6 +24,7 @@ include("ui_sidebar.js");
 include("ui_playlist.js");
 include("ui_player.js");
 include("ui_zoetrope.js");
+include("ui_menu.js");
 
 window.DlgCode = 0x0004 | 0x0080 | 0x0001; // DLGC_WANTALLKEYS | DLGC_WANTCHARS | DLGC_WANTARROWS
 
@@ -112,6 +113,9 @@ function openSettingsMenu(x, y) {
     langSub.AppendTo(menu, 16, T("menuLang"));
 
     menu.AppendMenuItem(0, 6, T("menuRefresh"));
+    if (Library.hiddenKeys.size > 0) {
+        menu.AppendMenuItem(0, 14, `${T("menuRestoreHidden")} (${Library.hiddenKeys.size})`);
+    }
     menu.AppendMenuSeparator();
 
     const isDui = (window.InstanceType === 1);
@@ -162,6 +166,7 @@ function openSettingsMenu(x, y) {
         case 11: try { if (fb.Window) fb.Window.MainMenuHidden = !fb.Window.MainMenuHidden; } catch (e) {} break;
         case 12: try { if (fb.Window) fb.Window.StatusBarHidden = !fb.Window.StatusBarHidden; } catch (e) {} break;
         case 13: window.Reload(); break;
+        case 14: Library.restoreHidden(); PlaylistView.rebuild(); window.Repaint(); break;
         case 101: Theme.setUserZoom(0.85); window.Repaint(); break;
         case 102: Theme.setUserZoom(1.0); window.Repaint(); break;
         case 103: Theme.setUserZoom(1.15); window.Repaint(); break;
@@ -179,6 +184,7 @@ function openSettingsMenu(x, y) {
 // Initialize modules
 Theme.init();
 Favorites.init();
+Library.initHidden();
 updateWindowSizeLimits();
 WaveformBar.init();
 Sidebar.init();
@@ -216,8 +222,9 @@ function on_paint(gr) {
     // Bottom streaming player bar
     PlayerBar.draw(gr, 0, contentH, w, playerH);
 
-    // Draw morphing waveform LAST so it floats upward cleanly over playlist / Zoetrope with zero layout shift
+    // Draw morphing waveform LAST over content, then any active floating context menu on top
     WaveformBar.draw(gr, 0, contentH, w);
+    ContextMenu.draw(gr);
 }
 
 function on_size(w, h) {
@@ -232,6 +239,10 @@ let lastMouseX = 0;
 let lastMouseY = 0;
 
 function on_mouse_lbtn_down(x, y, mask) {
+    if (ContextMenu.active) {
+        ContextMenu.onMouseDown(x, y);
+        return;
+    }
     if (WaveformBar.onMouseDown(x, y)) return;
     if (PlayerBar.onMouseDown(x, y)) return;
     if (ZoetropeView.isOpen()) {
@@ -254,6 +265,7 @@ function on_mouse_lbtn_dblclk(x, y, mask) {
 function on_mouse_rbtn_up(x, y, mask) {
     // Preserve Shift + right-click for JSplitter native configuration menu.
     if (utils.IsKeyPressed(0x10)) return false;
+    if (ContextMenu.active) ContextMenu.close();
     if (!ZoetropeView.isOpen()) {
         if (Sidebar.onRightClick(x, y)) return true;
         if (PlaylistView.onRightClick(x, y)) return true;
@@ -266,6 +278,11 @@ function on_mouse_move(x, y, mask) {
     lastMouseX = x;
     lastMouseY = y;
     gTooltipUpdated = false;
+
+    if (ContextMenu.active) {
+        if (ContextMenu.onMouseMove(x, y)) window.Repaint();
+        return;
+    }
 
     // During playlist drag-reordering, do not let edge motion trigger waveform or player hover.
     if (PlaylistView.dragCandidateIdx >= 0) {
@@ -299,6 +316,7 @@ function on_mouse_lbtn_up(x, y, mask) {
 
 function on_mouse_leave() {
     setTooltip("");
+    ContextMenu.hoverIdx = -1;
     WaveformBar.onMouseLeave();
     PlayerBar.hoverId = null;
     Sidebar.hoverTopBtn = null;
@@ -335,6 +353,10 @@ function on_mouse_wheel(step) {
 }
 
 function on_key_down(vkey) {
+    if (ContextMenu.active) {
+        ContextMenu.onKeyDown(vkey);
+        return;
+    }
     // When the immersive Zoetrope overlay is open, let it own Esc / Left / Right and block Ctrl+F behind it.
     if (ZoetropeView.isOpen()) {
         if (ZoetropeView.onKeyDown(vkey)) return;
@@ -381,8 +403,9 @@ function on_ime_end() {
 }
 
 function on_focus(isFocused) {
-    if (!isFocused && Sidebar.searchOpen && !Sidebar.searchText) {
-        Sidebar.closeSearch(false);
+    if (!isFocused) {
+        if (ContextMenu.active) ContextMenu.close();
+        if (Sidebar.searchOpen && !Sidebar.searchText) Sidebar.closeSearch(false);
     }
 }
 
@@ -546,4 +569,5 @@ function on_script_unload() {
     WaveformBar.stopHoverDelay();
     WaveformBar.stopAnimTimer();
     ZoetropeView.stopTimers();
+    ContextMenu.stopAnim();
 }

@@ -441,13 +441,53 @@ const PlaylistView = {
             if (!pointInRect(x, y, r)) continue;
             const it = this.items[r.plIdx];
             if (!it) return false;
-            const handles = fb.CreateHandleList(it.handle);
-            const menu = window.CreatePopupMenu();
-            const ctx = fb.CreateContextMenuManager();
-            ctx.InitContext(handles);
-            ctx.BuildMenu(menu, 1);
-            const idx = menu.TrackPopupMenu(x, y);
-            if (idx > 0) ctx.ExecuteByID(idx - 1);
+            const fav = Favorites.has(it.key);
+            const ap = plman.ActivePlaylist;
+            const npLoc = plman.GetPlayingItemLocation();
+            const isPlayingItem = (npLoc && npLoc.IsValid && npLoc.PlaylistIndex === ap && npLoc.PlaylistItemIndex === it.plIdx);
+
+            const items = [
+                {
+                    label: isPlayingItem ? T("menuOpenZoetrope") : T("menuPlayNow"),
+                    icon: isPlayingItem ? "zoetrope" : "play",
+                    onClick: () => {
+                        if (isPlayingItem) ZoetropeView.open();
+                        else plman.ExecutePlaylistDefaultAction(ap, it.plIdx);
+                        window.Repaint();
+                    }
+                },
+                {
+                    label: fav ? T("tipUnfav") : T("tipFav"),
+                    icon: fav ? "heart_filled" : "heart",
+                    onClick: () => {
+                        Favorites.toggle(it.key);
+                        window.Repaint();
+                    }
+                },
+                {
+                    label: T("menuMoreNative"),
+                    icon: "more",
+                    onClick: () => {
+                        const handles = fb.CreateHandleList(it.handle);
+                        const menu = window.CreatePopupMenu();
+                        const ctx = fb.CreateContextMenuManager();
+                        ctx.InitContext(handles);
+                        ctx.BuildMenu(menu, 1);
+                        const idx = menu.TrackPopupMenu(x, y);
+                        if (idx > 0) ctx.ExecuteByID(idx - 1);
+                    }
+                },
+                { separator: true },
+                {
+                    label: T("tipRemove"),
+                    icon: "trash",
+                    danger: true,
+                    onClick: () => {
+                        this.removeItem(it.plIdx);
+                    }
+                }
+            ];
+            ContextMenu.open(x, y, items);
             return true;
         }
         return false;
