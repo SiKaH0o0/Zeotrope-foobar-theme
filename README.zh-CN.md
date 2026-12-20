@@ -8,7 +8,7 @@
 [![foobar2000](https://img.shields.io/badge/foobar2000-v2.x%20x64-E88A2E?style=flat-square)](https://www.foobar2000.org/)
 [![JSplitter](https://img.shields.io/badge/JSplitter-4.4%2B-333333?style=flat-square)](https://github.com/LUR-2022/JSplitter)
 [![UI](https://img.shields.io/badge/UI-Columns%20UI%20%7C%20Default%20UI-555555?style=flat-square)](#快速上手)
-[![License](https://img.shields.io/badge/License-MIT-E88A2E?style=flat-square)](LICENSE)
+[![License](https://img.shields.io/badge/License-AGPL--3.0-E88A2E?style=flat-square)](LICENSE)
 
 [English](README.md) · **简体中文**
 
@@ -109,4 +109,4 @@ git clone https://github.com/meelo-shi/Zeotrope-foobar-theme.git Zeotrope
 
 ## 开源协议
 
-基于 [MIT License](LICENSE) 开源。
+基于 [GNU AGPLv3](LICENSE) 开源（Copyright (C) 2026 Jeluid）。修改版分发或通过网络提供服务均须以相同协议开源。
