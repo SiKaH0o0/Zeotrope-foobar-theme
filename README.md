@@ -1,6 +1,6 @@
 <div align="center">
 
-# Zeotrope (走马灯)
+# Zeotrope
 
 **An immersive, minimalist single-panel theme for foobar2000 v2 (x64)**
 
@@ -10,7 +10,7 @@
 [![UI](https://img.shields.io/badge/UI-Columns%20UI%20%7C%20Default%20UI-555555?style=flat-square)](#quick-start)
 [![License](https://img.shields.io/badge/License-MIT-E88A2E?style=flat-square)](LICENSE)
 
-**English** · [简体中文](README.zh-CN.md)
+**English** · [Simplified Chinese](README.zh-CN.md)
 
 </div>
 
@@ -29,7 +29,7 @@
 
 ---
 
-**Zeotrope** (走马灯, a spinning picture-strip lantern) is a distraction-free **foobar2000 v2** theme rendered inside a single `foo_uie_jsplitter` panel with zero external image assets.
+**Zeotrope** (a spinning picture-strip lantern) is a distraction-free **foobar2000 v2** theme rendered inside a single `foo_uie_jsplitter` panel with zero external image assets.
 
 ## Design & Features
 
@@ -48,7 +48,7 @@
     - **Left (~74%)**: Full-bleed album cover over a soft `StackBlur` ambient backdrop.
     - **Right (~26%)**: Wrapped, auto-scrolling synced lyrics (reads sidecar `.lrc` / `.txt` with auto charset detection + embedded tags; highlights bilingual lines sharing the same timestamp; click any synced line to seek).
   - Switching tracks slides the outgoing and incoming frames horizontally across a film gap (`420ms easeOutCubic`) like frames of a zoetrope.
-- **Frameless Window, Light/Dark & Bilingual UI**: Hides the native title bar while preserving Windows 11 rounded corners, edge resizing, and Snap Layouts. Top-right vector Sun/Moon toggle + 6-tooth Settings gear (**`⚙`**, custom floating popover with live Dark Mode switch and hover submenus) + `— □ ×`. Built-in **English / 简体中文** switcher and automatic `window.DPI` scaling.
+- **Frameless Window, Light/Dark & Bilingual UI**: Hides the native title bar while preserving Windows 11 rounded corners, edge resizing, and Snap Layouts. Top-right vector Sun/Moon toggle + 6-tooth Settings gear (**`⚙`**, custom floating popover with live Dark Mode switch and hover submenus) + `— □ ×`. Built-in **English / Simplified Chinese** switcher and automatic `window.DPI` scaling.
 
 ## Quick Start
 
