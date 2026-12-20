@@ -36,9 +36,65 @@ const PlaylistView = {
     dragFromIdx: -1,
     dragInsertIdx: -1,
     dragMouseY: 0,
+    autoScrollTimer: 0,
+    autoScrollDir: 0,
     maxArea: null,
 
+    stopAutoScroll() {
+        if (this.autoScrollTimer) {
+            clearInterval(this.autoScrollTimer);
+            this.autoScrollTimer = 0;
+        }
+        this.autoScrollDir = 0;
+    },
+
+    cancelDrag() {
+        this.stopAutoScroll();
+        this.dragCandidateIdx = -1;
+        this.dragging = false;
+        this.dragFromIdx = -1;
+        this.dragInsertIdx = -1;
+        window.SetCursor(32512);
+    },
+
+    updateAutoScroll() {
+        if (!this.dragging) {
+            this.stopAutoScroll();
+            return;
+        }
+        const edge = S(34);
+        let dir = 0;
+        if (this.dragMouseY < this.listRect.y + edge && this.scrollY > 0) dir = -1;
+        else if (this.dragMouseY > this.listRect.y + this.listRect.h - edge && this.scrollY < this.maxScroll) dir = 1;
+
+        this.autoScrollDir = dir;
+        if (dir === 0) {
+            this.stopAutoScroll();
+            return;
+        }
+        if (!this.autoScrollTimer) {
+            this.autoScrollTimer = setInterval(() => {
+                if (!this.dragging || this.autoScrollDir === 0) {
+                    this.stopAutoScroll();
+                    return;
+                }
+                const next = Math.max(0, Math.min(this.maxScroll, this.scrollY + this.autoScrollDir * S(14)));
+                if (next === this.scrollY) {
+                    this.stopAutoScroll();
+                    return;
+                }
+                this.scrollY = next;
+                const rowH = S(62);
+                const relY = this.dragMouseY - (this.listRect.y + S(8)) + this.scrollY;
+                this.dragInsertIdx = Math.max(0, Math.min(this.items.length, Math.round(relY / rowH)));
+                window.RepaintRect(this.rect.x, this.listRect.y, this.rect.w, this.listRect.h);
+            }, 24);
+        }
+    },
+
     rebuild() {
+        // Cancel any active drag so stale indices can never reorder the wrong track.
+        this.cancelDrag();
         const ap = plman.ActivePlaylist;
         this.playlistIndex = ap;
         this.items = [];
@@ -199,14 +255,14 @@ const PlaylistView = {
                     Icons.drawCoverPlaceholder(gr, covX, covY, covS, covS, S(6));
                 }
 
-                // Hover dim + hint overlay on playing cover
+                // Hover dim + expand-up hint overlay on playing cover
                 if (isPlaying && isHover && this.hoverAction === "cover") {
                     gr.FillSolidRect(covX, covY, covS, covS, RGBA(0, 0, 0, 96));
-                    Icons.drawChevronDown(gr, covX + covS / 2, covY + covS / 2, Sf(6), RGB(255, 255, 255));
+                    Icons.drawChevronUp(gr, covX + covS / 2, covY + covS / 2, Sf(6), RGB(255, 255, 255));
                 }
             }
 
-            // Right-side actions (Heart + Remove × on hover; duration otherwise)
+            // Right-side actions (Heart + Remove × on hover; measured duration + non-overlapping Heart otherwise)
             const fav = Favorites.has(it.key);
             const ab = S(28);
             const remX = rx + rowW - ab - S(10);
@@ -222,12 +278,18 @@ const PlaylistView = {
                     Icons.drawClose(gr, remX + ab / 2, ay + ab / 2, Sf(5.2), this.hoverAction === "remove" ? c.heartActive : c.iconMuted);
                     rightReserve = (rx + rowW - heartX) + S(12);
                 } else {
-                    if (fav) {
-                        Icons.drawHeart(gr, heartX + ab / 2, ay + ab / 2, Sf(5.4), true, withAlpha(c.heartActive, 210));
-                    }
+                    const durStr = formatTime(it.duration);
+                    const durW = Math.max(S(34), gr.CalcTextWidth(durStr, Theme.fonts.small, true) + S(4));
+                    const durRight = rx + rowW - S(12);
                     const durCol = isPlaying ? c.accentText : c.textMuted;
-                    gr.GdiDrawText(formatTime(it.duration), Theme.fonts.small, durCol, rx + rowW - S(62), ry, S(50), rowH, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-                    rightReserve = fav ? (rx + rowW - heartX) + S(12) : S(70);
+                    gr.GdiDrawText(durStr, Theme.fonts.small, durCol, durRight - durW, ry, durW, rowH, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+                    if (fav) {
+                        const restHeartX = durRight - durW - S(16);
+                        Icons.drawHeart(gr, restHeartX, ry + rowH / 2, Sf(5.4), true, withAlpha(c.heartActive, 210));
+                        rightReserve = (rx + rowW - restHeartX) + S(18);
+                    } else {
+                        rightReserve = durW + S(24);
+                    }
                 }
 
                 // Title + Artist
@@ -403,6 +465,7 @@ const PlaylistView = {
                 const rowH = S(62);
                 const relY = y - (this.listRect.y + S(8)) + this.scrollY;
                 this.dragInsertIdx = Math.max(0, Math.min(this.items.length, Math.round(relY / rowH)));
+                this.updateAutoScroll();
                 window.SetCursor(32645); // IDC_SIZENS
                 return true;
             }
@@ -466,11 +529,7 @@ const PlaylistView = {
         const insertIdx = this.dragInsertIdx;
         const clickedIdx = this.dragCandidateIdx;
 
-        this.dragCandidateIdx = -1;
-        this.dragging = false;
-        this.dragFromIdx = -1;
-        this.dragInsertIdx = -1;
-        window.SetCursor(32512);
+        this.cancelDrag();
 
         if (wasDragging) {
             this.commitReorder(fromIdx, insertIdx);
@@ -498,6 +557,7 @@ const PlaylistView = {
     onWheel(x, y, step) {
         if (!pointInRect(x, y, this.listRect)) return false;
         this.scrollY = Math.max(0, Math.min(this.maxScroll, this.scrollY - step * S(62)));
+        this.onMouseMove(x, y);
         return true;
     }
 };

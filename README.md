@@ -1,8 +1,8 @@
 <div align="center">
 
-# Zeotrope
+# Zeotrope (走马灯)
 
-**A single-panel theme for foobar2000 v2 (x64), with light and dark modes and HiDPI support**
+**An immersive, minimalist single-panel theme for foobar2000 v2 (x64)**
 
 [![Status](https://img.shields.io/badge/Status-Early%20Development%20(WIP)-D97706?style=flat-square)](#status--disclaimer)
 [![foobar2000](https://img.shields.io/badge/foobar2000-v2.x%20x64-E88A2E?style=flat-square)](https://www.foobar2000.org/)
@@ -18,106 +18,83 @@
 
 > [!WARNING]
 > **Early Development (WIP / Alpha) — Expect Bugs!**  
-> This project is still under active development and is **not a finished release**. You will likely encounter visual glitches, missing edge-case handling, or breaking layout/config changes between commits.  
-> Please back up your foobar2000 `profile` before trying it, and feel free to open an issue if you hit a bug or have suggestions.
+> Zeotrope v2 is under active development and is **not yet a finished release**. You may run into visual glitches, edge-case bugs, or breaking configuration changes between commits.  
+> Please back up your foobar2000 `profile` before trying it. Bug reports and PRs are welcome!
 
 ## Status & Disclaimer
 
-- **Current stage**: Early prototype / active iteration.
-- **Screenshots**: The preview images below show the target design and layout direction; actual rendering on your setup may vary depending on DPI, library tags, and `foo_uie_jsplitter` / `foo_ui_columns` versions.
-- **Stability**: Not yet recommended for users looking for a polished, zero-maintenance daily-driver skin.
+- **Current stage**: v2 architecture prototype / active iteration.
+- **About screenshots**: Note that older screenshots inside `screenshots/` show the earlier v1 layout while v2 is still stabilizing.
+- **Stability**: Not yet recommended as a zero-maintenance daily driver.
 
-Zeotrope draws its whole interface inside one `foo_uie_jsplitter` panel. The warm-orange, three-column layout takes cues from AIMP; the dark mode and the tracklist that opens in place under an album take cues from MusicBee. The theme doesn't use any external image files.
+---
 
-<p align="center">
-  <img src="screenshots/light.png" alt="Zeotrope in light mode" width="100%" />
-</p>
-<p align="center">
-  <img src="screenshots/dark.png" alt="Zeotrope in dark mode with the album tracklist open" width="100%" />
-</p>
+**Zeotrope** (走马灯, a spinning picture-strip lantern) is a distraction-free **foobar2000 v2** theme rendered inside a single `foo_uie_jsplitter` panel with zero external image assets.
 
-## What it does
+## Design & Features
 
-**Window.** The Windows title bar is hidden, but Windows 11's rounded corners, edge resizing, and Snap Layouts still work. The top-right corner has a light/dark toggle and the minimize, maximize, and close buttons. Drag the empty part of the header to move the window; double-click it to maximize.
+- **Minimalist Main Shell**
+  - **Left — Collapsible Library Sidebar (`ui_sidebar.js`)**: Pure search icon (top-left, expands inline CJK IME-aware search), sidebar collapse icon (top-right), and gear settings/import menu (bottom-left). No titles or clutter.
+    - Folders (`≥ 2` tracks) sit on top sorted A–Z with a folder cover, name, and muted track count.
+    - Single-track folders appear below directly with their own cover, title, and muted artist.
+    - The currently playing track's folder auto-expands downward in place with subtle indentation; others stay collapsed.
+    - Hover any folder for quick actions: **Favorite folder (Heart)**, **Replace playlist & play**, and **Append (`+`)**.
+  - **Center — Spacious Current Playlist (`ui_playlist.js`)**: Cover on the left, title & muted artist, duration on the right (with non-overlapping favorite heart). Hover reveals **Heart** and **Remove (`×`)**. Supports **vertical drag-to-reorder** with edge auto-scroll and `UndoBackup`.
+  - **Bottom — Streaming-Style Player Bar (`ui_player.js`)**: Left cover/title/artist (click to open Zoetrope view); centered symmetric **Heart · Prev · Play/Pause · Next · Playback Mode** (`List Repeat / Single Repeat / Shuffle`); right minimal mute toggle & volume slider.
+  - **Top Edge — Morphing Waveform Seekbar (`waveform.js`)**: Thin baseline at rest; hover (`90ms` debounce) or drag smoothly raises a single-direction rounded audio waveform and floating time capsule (`200ms easeOutCubic`) with zero layout shift. Includes 5 selectable styles in the gear menu.
+- **Immersive Zoetrope Detail Overlay (`ui_zoetrope.js`)**
+  - Click the currently playing track (in the playlist or bottom bar) to focus on it:
+    - **Left (~74%)**: Full-bleed album cover over a soft `StackBlur` ambient backdrop.
+    - **Right (~26%)**: Wrapped, auto-scrolling synced lyrics (reads sidecar `.lrc` / `.txt` with auto charset detection + embedded tags; highlights bilingual lines sharing the same timestamp; click any synced line to seek).
+  - Switching tracks slides the outgoing and incoming frames horizontally across a film gap (`420ms easeOutCubic`) like frames of a zoetrope.
+- **Frameless Window, Light/Dark & Bilingual UI**: Hides the native title bar while preserving Windows 11 rounded corners, edge resizing, and Snap Layouts. Top-right vector Sun/Moon toggle + `— □ ×`. Built-in **English / 简体中文** switcher and automatic `window.DPI` scaling.
 
-**Seekbar.** At rest, it's a thin line. Hover over it or drag it, and a real audio waveform expands upward with a floating time readout. The rest of the UI doesn't move.
+## Quick Start
 
-**Three columns.** Drag the dividers to resize them. From left to right: an artist tree, an album cover grid (sortable, with a tracklist that opens in place when you click an album), and a two-line playlist with tabs, audio specs, five-star ratings, and the native context menu.
+### 1. Prerequisites
+- **foobar2000 v2.x (x64)**
+- **[foo_uie_jsplitter](https://github.com/LUR-2022/JSplitter) `v4.4+`** *(Required: uses `fb.Window`, `utils.GetWaveformAsync`, `StackBlur`, `ReorderPlaylistItems`, and IME APIs; older JSplitter, Spider Monkey Panel, and JScript Panel 3 are not supported.)*
+- **[foo_ui_columns](https://yuo.be/columns-ui)** *(Required for 1-click `Zeotrope.fcl` import; Default UI users can load `main.js` manually.)*
 
-**Light/dark and language.** The Sun/Moon button in the top right switches between light and dark. The `≡` menu in the bottom left switches between English and 简体中文. Both choices are saved.
-
-**No image assets.** Icons are drawn in code as vectors, the UI scales with `window.DPI`, and scripts load from relative paths.
-
-## Seekbar styles
-
-There are five seekbar styles; pick one from the `≡` menu at the bottom left. The default, **Thin Line + Hover Waveform**, works like this:
-
-| State | Line and dot | Waveform | Time labels |
-| :--- | :--- | :--- | :--- |
-| **At rest** | 4.5px line (warm orange for played, light grey for unplayed) and a 14px solid orange dot | Hidden | Current and total time below the left and right ends |
-| **Hover or drag** | Both stay in place | Rounded bars grow upward from the line, with no reflection; played and unplayed meet at the playhead | The end labels fade out, and an orange `current / total` bubble appears above the waveform |
-
-## Quick start
-
-### 1. What you need
-
-- **foobar2000 v2.x (64-bit)**
-- **[foo_uie_jsplitter](https://github.com/LUR-2022/JSplitter) 4.4 or newer.** The theme uses `fb.Window`, `utils.GetWaveformAsync`, and input method (IME) support. Older JSplitter versions, Spider Monkey Panel, and JScript Panel 3 won't work.
-- **[foo_ui_columns](https://yuo.be/columns-ui)** for the one-click `Zeotrope.fcl` import. With Default UI, you can load `main.js` manually in step 3.
-
-### 2. Put the theme in your profile's `themes\Zeotrope` folder
-
-`Zeotrope.fcl` points to `themes\Zeotrope\main.js` relative to your foobar2000 profile, with no hardcoded drive letter. Clone the repo as `Zeotrope` inside your profile's `themes` folder, and the imported layout will find it without any path changes:
+### 2. Clone into `themes\Zeotrope`
+`Zeotrope.fcl` references the profile-relative path `themes\Zeotrope\main.js` (no hardcoded drive letters):
 
 - **Portable install**: `<foobar2000>\profile\themes\`
 - **Standard install**: `%APPDATA%\foobar2000-v2\themes\`
 
 ```powershell
-# Run from your profile's themes folder
 git clone https://github.com/meelo-shi/Zeotrope-foobar-theme.git Zeotrope
 ```
 
-### 3. Load it in foobar2000
+### 3. Activate in foobar2000
+- **Columns UI**: `Ctrl + P` → **Display → Columns UI → Main** → **Import...** → select **`Zeotrope.fcl`**. *(Note: if the bundled `.fcl` is from an earlier build, re-run **Script source → File** pointing to `themes\Zeotrope\main.js` once if needed.)*
+- **Default UI**: **View → Layout → Enable layout editing mode** → right-click main area → **Replace UI Element → JSplitter** → exit editing mode → right-click panel → **Configure...** → **Script source → File** → select `main.js`.
 
-**Columns UI (recommended).** Press `Ctrl + P`, open **Display → Columns UI → Main**, click **Import...**, and choose `Zeotrope.fcl`. The import creates a single JSplitter panel, hides the native toolbars and status bar, and loads `themes\Zeotrope\main.js`.
+## Shortcuts
 
-**Default UI, or another folder.**
-
-1. Turn on **View → Layout → Enable layout editing mode**, right-click the main area, choose **Replace UI Element → JSplitter**, and leave editing mode.
-2. Right-click the panel, open **Configure...**, set **Script source** to **File**, choose `main.js`, and click **OK**. This saves an absolute path; if you later move the theme or switch PCs, the `themes\Zeotrope` folder plus `Zeotrope.fcl` is the easier option.
-
-## Controls
-
-| Action | How |
+| Action | Trigger |
 | :--- | :--- |
-| Play / pause | `Space` |
-| Focus the quick search box (CJK input methods supported) | `Ctrl + F` |
-| Clear the search / leave the search box | `Esc` |
-| Open the theme menu (seekbar style, UI scale, language, preferences, reload) | Bottom-left `≡` button, or right-click empty space |
-| JSplitter panel settings | `Shift + Right-click` |
-| Resize the columns | Drag the dividers |
-| Move / maximize the window | Drag / double-click the empty header |
+| Play / Pause | `Space` |
+| Search library (IME supported) | `Ctrl + F` (or top-left magnifying glass) |
+| Previous / Next frame (in Zoetrope view) | `←` / `→` or scroll over the cover |
+| Close Zoetrope view / search | `Esc` |
+| Settings & Import menu | Bottom-left **`⚙`** button or right-click empty area |
+| Native JSplitter panel settings | `Shift + Right-click` |
 
-## Files
+## File Structure
 
 ```text
 .
-├── Zeotrope.fcl   # Columns UI layout preset (one JSplitter panel, native bars hidden)
-├── main.js        # Entry point, frameless window, event routing
-├── theme.js       # Light/dark colors, EN/ZH strings, HiDPI scaling, vector icons
-├── library.js     # Library/playlist index, async LRU cover cache, sorting/filtering
-├── waveform.js    # GetWaveformAsync decoding and the five seekbar styles
-├── ui_header.js   # Header, frameless controls, and transport bar
-├── ui_body.js     # Artist tree, cover grid + tracklist drawer, two-line playlist
-└── ui_bottom.js   # Bottom bar: ≡ menu, + Import, stats, quick search
+├── Zeotrope.fcl    # Portable Columns UI layout preset (frameless, native bars hidden)
+├── main.js         # Entry point, frameless window, settings menu, event router
+├── theme.js        # Light/Dark palettes, EN/ZH i18n, HiDPI scaler, vector icons
+├── library.js      # Favorites, ArtCache (+StackBlur), Lyrics loader, folder Library
+├── waveform.js     # Async waveform decoder & 5 seekbar styles (default: morph)
+├── ui_sidebar.js   # Collapsible folder/single library sidebar + IME search
+├── ui_playlist.js  # Spacious playlist with hover Heart/× & drag-to-reorder
+├── ui_player.js    # Bottom streaming player bar (Heart/Prev/Play/Next/Mode/Vol)
+└── ui_zoetrope.js  # Sliding film-strip song-detail overlay (74% cover / 26% lyrics)
 ```
-
-## FAQ
-
-- **How do I show foobar2000's native toolbars or status bar again?**  
-  Use **Show / Hide Native Toolbars**, **Show / Hide Native Status Bar**, or **Show / Hide Native Status Pane** from the bottom-left **`≡`** menu. `Ctrl + P` opens Preferences.
-- **The cover grid is empty.**  
-  Click **`+ Import`** at the bottom left to add a music folder, or set up **Preferences → Media Library**. When the Media Library is empty, the theme falls back to the active playlist.
 
 ## License
 

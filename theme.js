@@ -194,6 +194,7 @@ const I18N = {
         tipReplacePlay: "Replace playlist & play",
         tipAppend: "Append to playlist",
         tipRemove: "Remove from playlist",
+        tipModeDefault: "Sequential (Default)",
         tipModeRepeatList: "Repeat playlist",
         tipModeRepeatOne: "Repeat track",
         tipModeShuffle: "Shuffle",
@@ -251,6 +252,7 @@ const I18N = {
         tipReplacePlay: "替换播放列表并播放",
         tipAppend: "添加到当前播放列表",
         tipRemove: "从播放列表移除",
+        tipModeDefault: "顺序播放 (默认)",
         tipModeRepeatList: "列表循环",
         tipModeRepeatOne: "单曲循环",
         tipModeShuffle: "列表随机",
@@ -546,7 +548,7 @@ const Icons = {
         }
     },
 
-    drawSunMoon(gr, cx, cy, r, isDark, col, cutBg) {
+    drawSunMoon(gr, cx, cy, r, isDark, col) {
         gr.SetSmoothingMode(4);
         if (isDark) {
             const ir = r * 0.45;
@@ -563,9 +565,31 @@ const Icons = {
                 );
             }
         } else {
-            const mr = r * 0.72;
-            gr.FillEllipse(cx - mr, cy - mr, mr * 2, mr * 2, col);
-            gr.FillEllipse(cx - mr * 0.38, cy - mr * 1.02, mr * 1.72, mr * 1.72, cutBg !== undefined ? cutBg : Theme.c.bg);
+            // Exact circle-circle intersection crescent (no opaque cutout hack).
+            const R = r * 0.76;
+            const rc = r * 0.64;
+            const d = r * 0.42;
+            const dir = -Math.PI * 0.22; // cutout faces upper-right
+            const ix = cx + Math.cos(dir) * d;
+            const iy = cy + Math.sin(dir) * d;
+            const a = (R * R - rc * rc + d * d) / (2 * d);
+            const alpha = Math.acos(Math.max(-1, Math.min(1, a / R)));
+            const beta = Math.acos(Math.max(-1, Math.min(1, (d - a) / rc)));
+            const pts = [];
+            const steps = 16;
+            // Outer arc going the long way around the left/bottom from (dir + alpha) to (dir + 2*PI - alpha)
+            for (let i = 0; i <= steps; i++) {
+                const ang = (dir + alpha) + ((Math.PI * 2 - 2 * alpha) * i) / steps;
+                pts.push(cx + Math.cos(ang) * R);
+                pts.push(cy + Math.sin(ang) * R);
+            }
+            // Inner concave arc returning from top horn (dir + PI + beta) back to bottom horn (dir + PI - beta)
+            for (let i = 0; i <= steps; i++) {
+                const ang = (dir + Math.PI + beta) - ((2 * beta) * i) / steps;
+                pts.push(ix + Math.cos(ang) * rc);
+                pts.push(iy + Math.sin(ang) * rc);
+            }
+            gr.FillPolygon(col, 0, pts);
         }
     },
 
@@ -607,6 +631,13 @@ const Icons = {
         const lw = Sf(1.8);
         gr.DrawLine(cx - r, cy - r * 0.35, cx, cy + r * 0.48, lw, col);
         gr.DrawLine(cx, cy + r * 0.48, cx + r, cy - r * 0.35, lw, col);
+    },
+
+    drawChevronUp(gr, cx, cy, r, col) {
+        gr.SetSmoothingMode(4);
+        const lw = Sf(1.8);
+        gr.DrawLine(cx - r, cy + r * 0.35, cx, cy - r * 0.48, lw, col);
+        gr.DrawLine(cx, cy - r * 0.48, cx + r, cy + r * 0.35, lw, col);
     },
 
     drawCoverPlaceholder(gr, x, y, w, h, radius) {
@@ -671,7 +702,7 @@ function drawScrollbar(gr, rightX, topY, height, scroll, maxScroll) {
     const thumbH = Math.max(S(24), Math.round(height * ratio));
     const thumbY = topY + Math.round((scroll / maxScroll) * (height - thumbH));
     gr.SetSmoothingMode(4);
-    gr.FillRoundRect(bx, thumbY, barW, thumbH, barW / 2, barW / 2, Theme.c.bgScrollThumb);
+    safeFillRoundRect(gr, bx, thumbY, barW, thumbH, barW / 2, barW / 2, Theme.c.bgScrollThumb);
 }
 
 function formatTime(sec) {

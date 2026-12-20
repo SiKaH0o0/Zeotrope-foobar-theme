@@ -1,8 +1,8 @@
 <div align="center">
 
-# Zeotrope
+# Zeotrope（走马灯）
 
-**为 foobar2000 v2 (x64) 做的单面板主题，支持高分屏和明暗模式**
+**为 foobar2000 v2 (x64) 打造的沉浸极简单面板主题**
 
 [![Status](https://img.shields.io/badge/状态-早期开发中%20(WIP)-D97706?style=flat-square)](#开发状态与说明)
 [![foobar2000](https://img.shields.io/badge/foobar2000-v2.x%20x64-E88A2E?style=flat-square)](https://www.foobar2000.org/)
@@ -18,107 +18,84 @@
 
 > [!WARNING]
 > **本项目仍处于早期开发阶段（WIP / Alpha），存在较多已知/未知 Bug！**  
-> 当前代码仍在快速试错和调整中，**还不是正式成品**，随时可能遇到显示错位、边界未处理、功能不完善或版本间配置不兼容等问题。  
-> 使用前请务必备份你自己的 foobar2000 `profile` 目录；如果遇到问题欢迎提 Issue 反馈，但暂不建议追求稳定省心的用户直接当作主力皮肤使用。
+> Zeotrope v2 仍在快速迭代中，**还不是正式成品**，可能会遇到显示细节问题、边界情况异常或配置变更。  
+> 试用前请务必备份你的 foobar2000 `profile` 目录；非常欢迎提 Issue 反馈或提交 PR。
 
 ## 开发状态与说明
 
-- **当前进度**：早期原型开发与高频迭代阶段。
-- **关于预览图**：下方预览图用于展示整体设计与目标布局效果，实际运行效果会受系统 DPI、本地曲库标签规范及组件版本影响，可能与预览存在差异。
-- **欢迎参与**：如果你熟悉 `foo_uie_jsplitter` 或有改进建议，非常欢迎提交 Issue 或 PR。
+- **当前阶段**：v2 走马灯架构原型与持续打磨阶段。
+- **关于预览图**：`screenshots/` 目录中现有图片为早期 v1 布局截图，待 v2 稳定后再更新为新版实机截图。
+- **稳定性**：暂不建议追求零维护稳定主力皮肤的用户直接使用。
 
-Zeotrope 是一个 foobar2000 v2 主题，整个界面都画在一个 `foo_uie_jsplitter` 面板里。暖橙色的三栏布局借鉴了 AIMP，深色模式和点击专辑后在原位展开的曲目列表借鉴了 MusicBee。主题不需要外置图片。
+---
 
-<p align="center">
-  <img src="screenshots/light.png" alt="Zeotrope 浅色模式" width="100%" />
-</p>
-<p align="center">
-  <img src="screenshots/dark.png" alt="Zeotrope 深色模式，展开专辑曲目列表" width="100%" />
-</p>
+**Zeotrope（走马灯）** 是一套基于单个 `foo_uie_jsplitter` 面板原生绘制的 **foobar2000 v2** 主题——零外置图片依赖，追求干净、克制、沉浸的画片式听歌体验。
 
-## 功能
+## 设计与功能
 
-**窗口。** 系统标题栏被隐藏，但 Windows 11 的圆角、边缘缩放和贴靠布局都保留着。右上角有明暗切换和最小化、最大化、关闭按钮；拖动顶栏空白处可以移动窗口，双击则最大化。
-
-**进度条。** 平时只显示一条细线；鼠标悬停或拖动时，真实音频的声波会向上展开，同时出现浮动的当前时间和总时长。界面其他部分不会被挤动。
-
-**三栏。** 拖动分隔线可以调整宽度。从左到右依次是歌手树、专辑封面网格（可排序，点击专辑会在原位展开曲目列表）和双行播放列表（标签页、音频规格、五星评分、原生右键菜单）。
-
-**明暗与语言。** 右上角的太阳 / 月亮按钮切换浅色和深色，左下角的 `≡` 菜单切换 English / 简体中文，两项选择都会自动保存。
-
-**不用图片素材。** 图标由代码绘制成矢量，界面按 `window.DPI` 缩放，脚本使用相对路径加载。
-
-## 进度条样式
-
-主题有 5 种进度条样式，在左下角 `≡` 菜单里切换。默认的「细线 + 悬停声波」样式如下：
-
-| 状态 | 细线和圆点 | 声波 | 时间 |
-| :--- | :--- | :--- | :--- |
-| **平时** | 4.5px 细线（已播放为暖橙色，未播放为浅灰色）加一个 14px 橙色圆点 | 不显示 | 进度条下方左右两端显示当前时间和总时长 |
-| **悬停或拖动** | 保持原位 | 圆角声波柱向上展开，没有倒影；已播放和未播放以滑块为界 | 两端的时间淡出，声波上方出现橙色的「当前 / 总时长」气泡 |
+- **极简主界面**
+  - **左侧 — 可收缩曲库侧栏（`ui_sidebar.js`）**：无标题、无多余干扰。左上角仅放放大镜图标（点击展开支持中文 IME 的内联搜索框），右上角放收缩图标，左下角放齿轮 **`⚙`** 设置与导入菜单。
+    - 多首歌曲的文件夹排在最上方，按字母排序，显示文件夹图标封面、名称与灰色歌曲数。
+    - 单首歌曲不套文件夹，直接显示歌曲封面、标题与淡灰色作者，排在文件夹下方。
+    - 正在播放歌曲所属的文件夹自动原地向下展开并缩进，其他文件夹默认收起。
+    - 悬停文件夹右侧依次显示：**爱心（收藏整夹）**、**替换播放列表并播放**、**加号 `+`（追加到当前播放列表不清空）**。
+  - **中间 — 当前播放列表（`ui_playlist.js`）**：最左侧圆角封面、标题与淡色作者、右侧时长（红心与时长互不重叠）。悬停右侧显示 **爱心** 与 **`×`（移除）**。支持**上下拖拽排序**（含边缘自动滚动与撤销备份）。
+  - **底部 — 流媒体播控栏（`ui_player.js`）**：左侧封面、歌名与歌手（点击打开走马灯详情页）；正中对称 **爱心 · 上一曲 · 播放/暂停 · 下一曲 · 播放模式**（列表循环 / 单曲循环 / 列表随机）；右侧极简静音与音量滑块。
+  - **顶边 — 两态动态声波进度条（`waveform.js`）**：常态为贴边极简细线；悬停（`90ms` 防误触）或拖拽时平滑向上展开单向圆角真实音频声波与暖橙色时间胶囊（`200ms easeOutCubic`，零布局跳动）。菜单内共提供 5 种风格切换。
+- **沉浸「走马灯」歌曲详情覆盖页（`ui_zoetrope.js`）**
+  - 点击播放列表或底部栏中**正在播放的歌曲**即可打开：
+    - **左侧约 3/4**：大幅高清封面铺满左侧（搭配柔和 `StackBlur` 氛围底图）。
+    - **右侧约 1/4**：自动换行、平滑滚动的歌词区（自动读取 `.lrc` / `.txt` 与内嵌歌词标签，支持双语同时间戳双行高亮与点击歌词跳转进度）。
+  - 切歌时，上一首与下一首完整画片连同封面和歌词隔着细胶片间隙像走马灯一样**水平平滑滑动切换**（`420ms easeOutCubic`）。
+- **无边框窗口、明暗双色 & 中英双语**：隐藏系统标题栏并保留 Win11 圆角、边缘缩放与吸附；右上角真矢量月牙/太阳图标 + `— □ ×`；支持 **简体中文 / English** 与自动 `window.DPI` 缩放。
 
 ## 快速上手
 
-### 1. 需要什么
+### 1. 准备环境
+- **foobar2000 v2.x（x64 64 位）**
+- **[foo_uie_jsplitter](https://github.com/LUR-2022/JSplitter) `v4.4+`** *（强依赖：使用了 `fb.Window`、`utils.GetWaveformAsync`、`StackBlur`、`ReorderPlaylistItems` 与 IME 接口，不支持旧版 JSplitter、SMP 或 JSP3。）*
+- **[foo_ui_columns](https://yuo.be/columns-ui)** *（一键导入 `Zeotrope.fcl` 所需；Default UI 用户也可手动加载 `main.js`。）*
 
-- **foobar2000 v2.x（64 位）**
-- **[foo_uie_jsplitter](https://github.com/LUR-2022/JSplitter) 4.4 或更高版本。** 主题用到了 `fb.Window`、`utils.GetWaveformAsync` 和输入法（IME）接口，旧版 JSplitter、Spider Monkey Panel 和 JScript Panel 3 都用不了。
-- **[foo_ui_columns](https://yuo.be/columns-ui)**，用来一键导入 `Zeotrope.fcl`。用 Default UI 的话，可以在第三步手动加载 `main.js`。
+### 2. 克隆到 `themes\Zeotrope` 目录
+`Zeotrope.fcl` 使用相对于 `profile` 的便携路径 `themes\Zeotrope\main.js`（不写死盘符）：
 
-### 2. 把主题放到 `themes\Zeotrope`
-
-`Zeotrope.fcl` 里引用的是相对 foobar2000 profile 的 `themes\Zeotrope\main.js`，没有写死盘符。只要把仓库按这个名字放进 profile 的 `themes` 文件夹，导入布局后就不用再改路径：
-
-- **便携版**：`<foobar2000>\profile\themes\`
-- **标准安装版**：`%APPDATA%\foobar2000-v2\themes\`
+- **便携版（Portable）**：`<foobar2000>\profile\themes\`
+- **标准安装版（Standard）**：`%APPDATA%\foobar2000-v2\themes\`
 
 ```powershell
-# 在 profile 的 themes 目录里执行
 git clone https://github.com/meelo-shi/Zeotrope-foobar-theme.git Zeotrope
 ```
 
-### 3. 在 foobar2000 里加载
+### 3. 在 foobar2000 中启用
+- **Columns UI**：`Ctrl + P` → **Display → Columns UI → Main** → **Import...** → 选择 **`Zeotrope.fcl`**。*（若本地为旧版导出的 `.fcl`，必要时手动核对一次 `Script source → File` 指向 `themes\Zeotrope\main.js`。）*
+- **Default UI**：开启 **View → Layout → Enable layout editing mode** → 右键主区域 → **Replace UI Element → JSplitter** → 关闭编辑模式 → 右键面板 → **Configure...** → **Script source → File** → 选择 `main.js`。
 
-**Columns UI（推荐）**：按 `Ctrl + P`，打开 **Display → Columns UI → Main**，点 **Import...**，选择 `Zeotrope.fcl`。导入后会得到一个 JSplitter 面板，原生工具栏和状态栏会隐藏，脚本则从 `themes\Zeotrope\main.js` 加载。
+## 快捷键与操作
 
-**Default UI（或主题放在别的目录）**：
-
-1. 打开 **View → Layout → Enable layout editing mode**，右键主区域，选择 **Replace UI Element → JSplitter**，然后退出编辑模式。
-2. 右键面板，打开 **Configure...**，把 **Script source** 改成 **File**，选中 `main.js`，点 **OK**。这样会写入绝对路径；之后如果移动了主题目录或换了电脑，用 `themes\Zeotrope` 加 `Zeotrope.fcl` 的方式更省事。
-
-## 交互与快捷键
-
-| 功能 | 操作 |
+| 功能 | 触发方式 |
 | :--- | :--- |
 | 播放 / 暂停 | `Space` |
-| 快捷搜索（支持中日韩输入法） | `Ctrl + F` |
-| 清空搜索 / 退出搜索框 | `Esc` |
-| 打开主题菜单（进度条样式、界面缩放、语言、偏好设置、重载） | 点左下角 `≡`，或右键空白处 |
-| 打开 JSplitter 面板设置 | `Shift + 右键` |
-| 调整三栏宽度 | 拖动栏间分隔线 |
-| 移动 / 最大化窗口 | 拖动顶栏空白处 / 双击顶栏空白处 |
+| 搜索曲库（支持中文 IME） | `Ctrl + F` 或点击左上角放大镜 |
+| 走马灯内切换上/下一幅画片 | `←` / `→` 或在封面区滚动滚轮 |
+| 关闭走马灯详情页 / 搜索框 | `Esc` |
+| 设置与导入菜单 | 左下角 **`⚙`** 或右键空白处 |
+| JSplitter 原生面板配置 | `Shift + 右键` |
 
-## 文件说明
+## 文件结构
 
 ```text
 .
-├── Zeotrope.fcl   # Columns UI 布局预设（单个 JSplitter 面板，隐藏原生工具栏和状态栏）
-├── main.js        # 入口、无边框窗口和事件分发
-├── theme.js       # 明暗配色、中英文字符串、DPI 缩放和矢量图标
-├── library.js     # 媒体库和播放列表索引、异步 LRU 封面缓存、排序和筛选
-├── waveform.js    # GetWaveformAsync 波形解码和 5 种进度条样式
-├── ui_header.js   # 顶栏、无边框控制按钮和播放控制区
-├── ui_body.js     # 歌手树、封面网格与曲目面板、双行播放列表
-└── ui_bottom.js   # 底栏：≡ 菜单、+ Import、曲目统计和快捷搜索
+├── Zeotrope.fcl    # 便携式 Columns UI 布局预设（无边框 + 隐藏原生工具/状态栏）
+├── main.js         # 入口文件、无边框窗口、设置菜单与事件分发
+├── theme.js        # 明暗配色、中英双语 i18n、HiDPI 缩放引擎与矢量图标
+├── library.js      # 收藏夹、多分辨率 ArtCache（含 StackBlur）、歌词引擎与目录曲库
+├── waveform.js     # 异步波形解码与 5 种进度条风格（默认两态融合）
+├── ui_sidebar.js   # 可收缩文件夹/单曲侧栏 + 支持 IME 的内联搜索
+├── ui_playlist.js  # 极简播放列表（悬停爱心/× + 拖拽排序与边缘自动滚动）
+├── ui_player.js    # 底部流媒体播控栏（爱心/上一曲/播放/下一曲/模式/音量）
+└── ui_zoetrope.js  # 走马灯歌曲详情覆盖页（左 74% 封面 / 右 26% 歌词 + 水平滑片）
 ```
 
-## 常见问题
+## 开源协议
 
-- **怎么让 foobar2000 原生的工具栏和状态栏重新显示？**  
-  在左下角 **`≡`** 菜单里选择 **显示 / 隐藏原生工具栏**、**显示 / 隐藏原生状态栏** 或 **显示 / 隐藏原生状态面板**。`Ctrl + P` 打开的是偏好设置。
-- **专辑封面网格是空的？**  
-  点左下角的 **`+ Import`** 添加音乐文件夹，或者到 **Preferences → Media Library** 里配置媒体库。媒体库为空时，主题会显示当前播放列表里的内容。
-
-## 许可证
-
-本项目使用 [MIT License](LICENSE)。
+基于 [MIT License](LICENSE) 开源。

@@ -51,9 +51,11 @@ try {
     }
 } catch (e) {}
 
-// Shared native tooltip
+// Shared native tooltip with per-move ownership so tooltips never linger across panels
 let gTooltip = null;
+let gTooltipUpdated = false;
 function setTooltip(text) {
+    gTooltipUpdated = true;
     if (!gTooltip) {
         try { gTooltip = window.CreateTooltip("Segoe UI", 12, 0); } catch (e) { return; }
     }
@@ -145,7 +147,14 @@ function openSettingsMenu(x, y) {
             break;
         }
         case 5: Theme.toggle(); window.Repaint(); break;
-        case 6: Library.rebuild(); PlaylistView.rebuild(); window.Repaint(); break;
+        case 6:
+            ArtCache.clear();
+            Lyrics.clear();
+            Library.rebuild(true);
+            PlaylistView.rebuild();
+            ZoetropeView.syncTrack(fb.GetNowPlaying(), true);
+            window.Repaint();
+            break;
         case 7: fb.RunMainMenuCommand("File/Preferences"); break;
         case 8: fb.RunMainMenuCommand("View/Show toolbars"); break;
         case 9: fb.RunMainMenuCommand("View/Show status bar"); break;
@@ -256,6 +265,14 @@ function on_mouse_rbtn_up(x, y, mask) {
 function on_mouse_move(x, y, mask) {
     lastMouseX = x;
     lastMouseY = y;
+    gTooltipUpdated = false;
+
+    // During playlist drag-reordering, do not let edge motion trigger waveform or player hover.
+    if (PlaylistView.dragCandidateIdx >= 0) {
+        if (PlaylistView.onMouseMove(x, y)) window.Repaint();
+        return;
+    }
+
     const c1 = WaveformBar.onMouseMove(x, y);
     const c2 = PlayerBar.onMouseMove(x, y);
     let c3 = false;
@@ -265,6 +282,9 @@ function on_mouse_move(x, y, mask) {
         const cs = Sidebar.onMouseMove(x, y);
         const cp = PlaylistView.onMouseMove(x, y);
         c3 = cs || cp;
+    }
+    if (!gTooltipUpdated && (c1 || c2 || c3)) {
+        setTooltip("");
     }
     if (c1 || c2 || c3) window.Repaint();
 }
@@ -285,6 +305,7 @@ function on_mouse_leave() {
     Sidebar.hoverRowIdx = -1;
     Sidebar.hoverActionId = null;
     Sidebar.hoverSettings = false;
+    PlaylistView.cancelDrag();
     PlaylistView.hoverTopId = null;
     PlaylistView.hoverPlIdx = -1;
     PlaylistView.hoverAction = null;
@@ -314,9 +335,18 @@ function on_mouse_wheel(step) {
 }
 
 function on_key_down(vkey) {
+    // When the immersive Zoetrope overlay is open, let it own Esc / Left / Right and block Ctrl+F behind it.
+    if (ZoetropeView.isOpen()) {
+        if (ZoetropeView.onKeyDown(vkey)) return;
+        if (vkey === 0x46 && utils.IsKeyPressed(0x11)) return;
+        if (vkey === 0x20) {
+            fb.PlayOrPause();
+            window.Repaint();
+        }
+        return;
+    }
     if (Sidebar.onKeyDown(vkey)) return;
     if (Sidebar.searchOpen) return;
-    if (ZoetropeView.onKeyDown(vkey)) return;
     if (vkey === 0x20) { // Space
         fb.PlayOrPause();
         window.Repaint();
@@ -384,6 +414,7 @@ function on_playback_stop(reason) {
     if (reason !== 2) {
         PlayerBar.updateNowPlaying();
         ZoetropeView.syncTrack(null, true);
+        if (ZoetropeView.isOpen()) ZoetropeView.close();
     }
     window.Repaint();
 }
@@ -453,34 +484,62 @@ function on_playlist_items_added(playlistIndex) {
 }
 
 function on_playlist_items_removed(playlistIndex, new_count) {
-    if (playlistIndex === plman.ActivePlaylist) schedulePlaylistRebuild();
-    else if (Library.usingPlaylistFallback) scheduleLibraryRebuild();
+    if (playlistIndex === plman.ActivePlaylist) {
+        PlaylistView.cancelDrag();
+        schedulePlaylistRebuild();
+    } else if (Library.usingPlaylistFallback) {
+        scheduleLibraryRebuild();
+    }
 }
 
 function on_playlist_items_reordered(playlistIndex) {
     if (playlistIndex === plman.ActivePlaylist) schedulePlaylistRebuild();
 }
 
+function handleListContainsKey(handleList, key) {
+    if (!handleList || !key) return false;
+    try {
+        for (let i = 0; i < handleList.Count; i++) {
+            if (trackKeyOf(handleList[i]) === key) return true;
+        }
+    } catch (e) {}
+    return false;
+}
+
 function on_metadb_changed(handle_list, fromhook) {
-    PlayerBar.updateNowPlaying();
+    const npKey = PlayerBar.nowPlaying.key;
+    const affectsNowPlaying = !!(npKey && handleList && handleListContainsKey(handle_list, npKey));
+    if (affectsNowPlaying) {
+        PlayerBar.updateNowPlaying();
+        ZoetropeView.updateCurrentMeta(fb.GetNowPlaying());
+    }
     if (!fromhook) {
-        Lyrics.clear();
-        ZoetropeView.syncTrack(fb.GetNowPlaying(), true);
+        if (affectsNowPlaying) {
+            Lyrics.cache.delete(npKey);
+            if (ZoetropeView.currentFrame && ZoetropeView.currentFrame.key === npKey) {
+                ZoetropeView.currentFrame.lyrics = ZoetropeView.isOpen() ? Lyrics.get(ZoetropeView.currentFrame.handle) : null;
+                ZoetropeView.lastActiveLyric = -1;
+            }
+        }
         scheduleLibraryRebuild();
         schedulePlaylistRebuild();
-    } else {
+    } else if (affectsNowPlaying) {
         window.RepaintRect(PlayerBar.rect.x, PlayerBar.rect.y, PlayerBar.rect.w, PlayerBar.rect.h);
+        if (ZoetropeView.isOpen()) window.RepaintRect(ZoetropeView.rect.x, ZoetropeView.rect.y, ZoetropeView.rect.w, ZoetropeView.rect.h);
     }
 }
 
 function on_playback_edited(handle) {
     PlayerBar.updateNowPlaying();
+    ZoetropeView.updateCurrentMeta(handle);
     window.RepaintRect(PlayerBar.rect.x, PlayerBar.rect.y, PlayerBar.rect.w, PlayerBar.rect.h);
+    if (ZoetropeView.isOpen()) window.RepaintRect(ZoetropeView.rect.x, ZoetropeView.rect.y, ZoetropeView.rect.w, ZoetropeView.rect.h);
 }
 
 function on_script_unload() {
     if (libraryRebuildTimer) { clearTimeout(libraryRebuildTimer); libraryRebuildTimer = 0; }
     if (playlistRebuildTimer) { clearTimeout(playlistRebuildTimer); playlistRebuildTimer = 0; }
+    PlaylistView.stopAutoScroll();
     Sidebar.stopCaret();
     Sidebar.stopSearchTimer();
     WaveformBar.stopTimer();

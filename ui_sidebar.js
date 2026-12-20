@@ -22,12 +22,14 @@ const Sidebar = {
     // Search state (pure icon expands inline IME input)
     searchOpen: false,
     searchText: "",
+    cursorPos: 0,
     imeActive: false,
     imeText: "",
     imeCursor: 0,
     caretVisible: true,
     caretTimer: 0,
     searchTimer: 0,
+    widthDirty: false,
 
     // Scroll state
     scrollY: 0,
@@ -64,6 +66,7 @@ const Sidebar = {
 
     openSearch() {
         this.searchOpen = true;
+        this.cursorPos = this.searchText.length;
         this.startCaret();
         window.Repaint();
     },
@@ -72,9 +75,11 @@ const Sidebar = {
         this.searchOpen = false;
         this.imeActive = false;
         this.imeText = "";
+        this.imeCursor = 0;
         this.stopCaret();
         if (clearQuery && this.searchText.length > 0) {
             this.searchText = "";
+            this.cursorPos = 0;
             Library.setSearch("");
             this.scrollY = 0;
         }
@@ -160,26 +165,45 @@ const Sidebar = {
 
             const textX = inX + S(27);
             const textW = Math.max(S(20), inW - S(48));
+            const cur = Math.max(0, Math.min(this.searchText.length, this.cursorPos));
+            const beforeText = this.searchText.slice(0, cur);
+            const afterText = this.searchText.slice(cur);
             const hasText = this.searchText.length > 0 || (this.imeActive && this.imeText.length > 0);
             if (!hasText) {
                 gr.GdiDrawText(T("searchPlaceholder"), Theme.fonts.search, c.textMuted, textX, inY, textW, inH, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
             }
-            const committedW = this.searchText.length > 0 ? gr.CalcTextWidth(this.searchText, Theme.fonts.search, true) : 0;
-            if (this.searchText.length > 0) {
-                gr.GdiDrawText(this.searchText, Theme.fonts.search, c.text, textX, inY, textW, inH, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+
+            const beforeW = beforeText.length > 0 ? gr.CalcTextWidth(beforeText, Theme.fonts.search, true) : 0;
+            const imeW = (this.imeActive && this.imeText.length > 0) ? gr.CalcTextWidth(this.imeText, Theme.fonts.search, true) : 0;
+            const imeCaretOff = (this.imeActive && this.imeText.length > 0)
+                ? gr.CalcTextWidth(this.imeText.slice(0, this.imeCursor), Theme.fonts.search, true)
+                : 0;
+            const activeCaretRel = beforeW + imeCaretOff;
+            // Scroll horizontally so the caret always stays visible inside the clipped box.
+            const textScrollX = Math.max(0, activeCaretRel - (textW - S(6)));
+            const drawX = textX - textScrollX;
+
+            gr.PushClip(textX, inY, textW, inH);
+            if (beforeText.length > 0) {
+                gr.GdiDrawText(beforeText, Theme.fonts.search, c.text, drawX, inY, beforeW + S(4), inH, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
             }
-            let caretX = textX + committedW;
             if (this.imeActive && this.imeText.length > 0) {
-                const imeW = gr.CalcTextWidth(this.imeText, Theme.fonts.search, true);
-                gr.GdiDrawText(this.imeText, Theme.fonts.search, c.text, caretX, inY, Math.max(0, textW - committedW), inH, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-                gr.DrawLine(caretX, inY + inH - S(5), Math.min(textX + textW, caretX + imeW), inY + inH - S(5), Sf(1.5), c.imeUnderline);
-                caretX += Math.round((this.imeCursor / Math.max(1, this.imeText.length)) * imeW);
+                const ix = drawX + beforeW;
+                gr.GdiDrawText(this.imeText, Theme.fonts.search, c.text, ix, inY, imeW + S(4), inH, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+                gr.DrawLine(ix, inY + inH - S(5), ix + imeW, inY + inH - S(5), Sf(1.5), c.imeUnderline);
+            }
+            if (afterText.length > 0) {
+                const afterW = gr.CalcTextWidth(afterText, Theme.fonts.search, true);
+                gr.GdiDrawText(afterText, Theme.fonts.search, c.text, drawX + beforeW + imeW, inY, afterW + S(4), inH, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
             }
             if (this.caretVisible) {
-                const clamped = Math.min(textX + textW, caretX + S(1));
-                gr.DrawLine(clamped, inY + S(6), clamped, inY + inH - S(6), Sf(1.4), c.accent);
+                const cx = Math.max(textX, Math.min(textX + textW - S(1), drawX + activeCaretRel));
+                gr.DrawLine(cx, inY + S(6), cx, inY + inH - S(6), Sf(1.4), c.accent);
             }
-            try { window.SetImePosition(Math.round(Math.min(textX + textW, caretX)), Math.round(inY + inH)); } catch (e) {}
+            gr.PopClip();
+            try {
+                window.SetImePosition(Math.round(Math.max(textX, Math.min(textX + textW, drawX + activeCaretRel))), Math.round(inY + inH));
+            } catch (e) {}
 
             // Close / clear button inside search input
             const clrS = S(20);
@@ -278,12 +302,13 @@ const Sidebar = {
                         const playX = addX - ab - gap;
                         const heartX = playX - ab - gap;
                         const ay = cy + Math.floor((item.h - ab) / 2);
-                        actions.push({ id: "heart", x: heartX, y: ay, w: ab, h: ab, tip: Favorites.hasAll(f.tracks) ? T("tipUnfav") : T("tipFav") });
+                        const fullTracks = f.fullTracks || f.tracks;
+                        const allFav = Favorites.hasAll(fullTracks);
+                        actions.push({ id: "heart", x: heartX, y: ay, w: ab, h: ab, tip: allFav ? T("tipUnfav") : T("tipFav") });
                         actions.push({ id: "replace", x: playX, y: ay, w: ab, h: ab, tip: T("tipReplacePlay") });
                         actions.push({ id: "append", x: addX, y: ay, w: ab, h: ab, tip: T("tipAppend") });
                         textRightReserve = (rx + rowW - heartX) + S(6);
 
-                        const allFav = Favorites.hasAll(f.tracks);
                         Icons.drawHeart(gr, heartX + ab / 2, ay + ab / 2, Sf(5.8), allFav, (allFav || this.hoverActionId === "heart") ? c.heartActive : c.iconMuted);
                         Icons.drawReplacePlay(gr, playX + ab / 2, ay + ab / 2, Sf(5.6), this.hoverActionId === "replace" ? c.accent : c.iconMain);
                         Icons.drawPlus(gr, addX + ab / 2, ay + ab / 2, Sf(5.2), this.hoverActionId === "append" ? c.accent : c.iconMain);
@@ -292,9 +317,10 @@ const Sidebar = {
                     const tx = covX + cov + S(10);
                     const tw = Math.max(S(30), rx + rowW - tx - textRightReserve);
                     gr.GdiDrawText(f.name, Theme.fonts.bodyBold, isPlayingFolder ? c.accentText : c.text, tx, cy + S(9), tw, S(19), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+                    const countBase = f.fullTracks ? f.fullTracks.length : f.tracks.length;
                     const countLabel = Theme.lang === "zh"
-                        ? `${f.tracks.length} ${T("tracksCount")}`
-                        : `${f.tracks.length} ${f.tracks.length === 1 ? T("trackSingular") : T("tracksCount")}`;
+                        ? `${countBase} ${T("tracksCount")}`
+                        : `${countBase} ${countBase === 1 ? T("trackSingular") : T("tracksCount")}`;
                     gr.GdiDrawText(countLabel, Theme.fonts.tiny, c.textMuted, tx, cy + S(29), tw, S(15), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
                 } else if (item.type === "child") {
                     const tr = item.track;
@@ -411,6 +437,7 @@ const Sidebar = {
         if (this.searchClearRect && pointInRect(x, y, this.searchClearRect)) {
             if (this.searchText.length > 0) {
                 this.searchText = "";
+                this.cursorPos = 0;
                 Library.setSearch("");
                 this.scrollY = 0;
                 window.Repaint();
@@ -439,9 +466,10 @@ const Sidebar = {
                 if (pointInRect(x, y, a)) {
                     if (r.type === "folder") {
                         const f = r.data.folder;
-                        if (a.id === "heart") Favorites.toggleMany(f.tracks);
-                        else if (a.id === "replace") Library.replacePlaylistWithTracks(f.tracks, 0);
-                        else if (a.id === "append") Library.appendTracksToPlaylist(f.tracks);
+                        const fullTracks = f.fullTracks || f.tracks;
+                        if (a.id === "heart") Favorites.toggleMany(fullTracks);
+                        else if (a.id === "replace") Library.replacePlaylistWithTracks(fullTracks, 0);
+                        else if (a.id === "append") Library.appendTracksToPlaylist(fullTracks);
                     } else {
                         const tr = r.data.track;
                         if (a.id === "heart") Favorites.toggle(tr.key);
@@ -458,7 +486,9 @@ const Sidebar = {
                 return true;
             }
             if (r.type === "child") {
-                Library.replacePlaylistWithTracks(r.data.folder.tracks, r.data.folder.tracks.indexOf(r.data.track));
+                const fullTracks = r.data.folder.fullTracks || r.data.folder.tracks;
+                const playIdx = Math.max(0, fullTracks.findIndex(t => t.key === r.data.track.key));
+                Library.replacePlaylistWithTracks(fullTracks, playIdx);
                 window.Repaint();
                 return true;
             }
@@ -475,7 +505,11 @@ const Sidebar = {
         if (this.collapsed || !pointInRect(x, y, this.rect)) return false;
         for (const r of this.rows) {
             if (r.type === "folder" && pointInRect(x, y, r)) {
-                Library.replacePlaylistWithTracks(r.data.folder.tracks, 0);
+                const f = r.data.folder;
+                const fullTracks = f.fullTracks || f.tracks;
+                // Keep folder expanded instead of letting the preceding single-click leave it collapsed.
+                Library.expandedOverrides.set(f.dir, true);
+                Library.replacePlaylistWithTracks(fullTracks, 0);
                 window.Repaint();
                 return true;
             }
@@ -490,13 +524,14 @@ const Sidebar = {
             const menu = window.CreatePopupMenu();
             if (r.type === "folder") {
                 const f = r.data.folder;
+                const fullTracks = f.fullTracks || f.tracks;
                 menu.AppendMenuItem(0, 1, T("tipReplacePlay"));
                 menu.AppendMenuItem(0, 2, T("tipAppend"));
-                menu.AppendMenuItem(0, 3, Favorites.hasAll(f.tracks) ? T("tipUnfav") : T("tipFav"));
+                menu.AppendMenuItem(0, 3, Favorites.hasAll(fullTracks) ? T("tipUnfav") : T("tipFav"));
                 const picked = menu.TrackPopupMenu(x, y);
-                if (picked === 1) Library.replacePlaylistWithTracks(f.tracks, 0);
-                else if (picked === 2) Library.appendTracksToPlaylist(f.tracks);
-                else if (picked === 3) Favorites.toggleMany(f.tracks);
+                if (picked === 1) Library.replacePlaylistWithTracks(fullTracks, 0);
+                else if (picked === 2) Library.appendTracksToPlaylist(fullTracks);
+                else if (picked === 3) Favorites.toggleMany(fullTracks);
                 window.Repaint();
                 return true;
             }
@@ -514,8 +549,8 @@ const Sidebar = {
 
     onMouseMove(x, y) {
         if (this.draggingResize) {
-            this.width = Math.max(200, Math.min(440, Math.round((x - this.rect.x) / Theme.scale)));
-            window.SetProperty("Zeotrope.SidebarW", this.width);
+            this.width = Math.max(200, Math.min(420, Math.round((x - this.rect.x) / Theme.scale)));
+            this.widthDirty = true;
             window.SetCursor(32644); // IDC_SIZEWE
             return true;
         }
@@ -528,8 +563,14 @@ const Sidebar = {
             return changed;
         }
         if (this.resizeRect && pointInRect(x, y, this.resizeRect)) {
+            const changed = (this.hoverTopBtn !== null || this.hoverRowIdx !== -1 || this.hoverActionId !== null || this.hoverSettings);
+            this.hoverTopBtn = null;
+            this.hoverRowIdx = -1;
+            this.hoverActionId = null;
+            this.hoverSettings = false;
             window.SetCursor(32644);
-            return false;
+            if (typeof setTooltip === "function") setTooltip("");
+            return changed;
         }
         window.SetCursor(32512);
 
@@ -571,6 +612,10 @@ const Sidebar = {
     onMouseUp() {
         if (this.draggingResize) {
             this.draggingResize = false;
+            if (this.widthDirty) {
+                this.widthDirty = false;
+                window.SetProperty("Zeotrope.SidebarW", this.width);
+            }
             window.SetCursor(32512);
             return true;
         }
@@ -580,6 +625,7 @@ const Sidebar = {
     onWheel(x, y, step) {
         if (this.collapsed || !pointInRect(x, y, this.rect)) return false;
         this.scrollY = Math.max(0, Math.min(this.maxScroll, this.scrollY - step * S(54)));
+        this.onMouseMove(x, y);
         return true;
     },
 
@@ -590,12 +636,69 @@ const Sidebar = {
             return true;
         }
         if (!this.searchOpen) return false;
-        if (vkey === 0x08) { // Backspace
-            if (this.searchText.length > 0) {
-                this.searchText = this.searchText.slice(0, -1);
+        // Never intercept Backspace/Enter/Esc while the IME is composing characters.
+        if (this.imeActive) return true;
+
+        const ctrl = utils.IsKeyPressed(0x11);
+        if (ctrl && vkey === 0x56) { // Ctrl+V paste
+            try {
+                const clip = (utils.GetClipboardText() || "").replace(/[\r\n]+/g, " ");
+                if (clip) {
+                    this.searchText = this.searchText.slice(0, this.cursorPos) + clip + this.searchText.slice(this.cursorPos);
+                    this.cursorPos += clip.length;
+                    this.caretVisible = true;
+                    this.scheduleSearch();
+                    window.RepaintRect(this.rect.x, this.rect.y, this.rect.w, S(48));
+                }
+            } catch (e) {}
+            return true;
+        }
+        if (vkey === 0x08) { // Backspace (Ctrl+Backspace clears whole left chunk)
+            if (this.cursorPos > 0) {
+                if (ctrl) {
+                    this.searchText = this.searchText.slice(this.cursorPos);
+                    this.cursorPos = 0;
+                } else {
+                    this.searchText = this.searchText.slice(0, this.cursorPos - 1) + this.searchText.slice(this.cursorPos);
+                    this.cursorPos--;
+                }
+                this.caretVisible = true;
                 this.scheduleSearch();
                 window.RepaintRect(this.rect.x, this.rect.y, this.rect.w, S(48));
             }
+            return true;
+        }
+        if (vkey === 0x2E) { // Delete
+            if (this.cursorPos < this.searchText.length) {
+                this.searchText = this.searchText.slice(0, this.cursorPos) + this.searchText.slice(this.cursorPos + 1);
+                this.caretVisible = true;
+                this.scheduleSearch();
+                window.RepaintRect(this.rect.x, this.rect.y, this.rect.w, S(48));
+            }
+            return true;
+        }
+        if (vkey === 0x25) { // Left arrow
+            this.cursorPos = Math.max(0, this.cursorPos - 1);
+            this.caretVisible = true;
+            window.RepaintRect(this.rect.x, this.rect.y, this.rect.w, S(48));
+            return true;
+        }
+        if (vkey === 0x27) { // Right arrow
+            this.cursorPos = Math.min(this.searchText.length, this.cursorPos + 1);
+            this.caretVisible = true;
+            window.RepaintRect(this.rect.x, this.rect.y, this.rect.w, S(48));
+            return true;
+        }
+        if (vkey === 0x24) { // Home
+            this.cursorPos = 0;
+            this.caretVisible = true;
+            window.RepaintRect(this.rect.x, this.rect.y, this.rect.w, S(48));
+            return true;
+        }
+        if (vkey === 0x23) { // End
+            this.cursorPos = this.searchText.length;
+            this.caretVisible = true;
+            window.RepaintRect(this.rect.x, this.rect.y, this.rect.w, S(48));
             return true;
         }
         if (vkey === 0x1B) { // Esc
@@ -613,8 +716,11 @@ const Sidebar = {
     },
 
     onChar(code) {
-        if (!this.searchOpen || code < 32) return false;
-        this.searchText += String.fromCharCode(code);
+        // Ignore control chars including DEL (127 from Ctrl+Backspace).
+        if (!this.searchOpen || code < 32 || code === 127) return false;
+        const ch = String.fromCharCode(code);
+        this.searchText = this.searchText.slice(0, this.cursorPos) + ch + this.searchText.slice(this.cursorPos);
+        this.cursorPos++;
         this.caretVisible = true;
         this.scheduleSearch();
         window.RepaintRect(this.rect.x, this.rect.y, this.rect.w, S(48));

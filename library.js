@@ -295,34 +295,40 @@ const Lyrics = {
         if (this.cache.has(key)) return this.cache.get(key);
 
         let raw = "";
-        // 1. Check sidecar .lrc / .txt next to the audio file
+        const rawPath = handle.RawPath || "";
         const p = handle.Path || "";
-        if (p && !/^https?:\/\//i.test(p)) {
+        const isCueTrack = (handle.SubSong > 0) || /\.cue$/i.test(p) || /\.cue$/i.test(rawPath);
+
+        const readEmbedded = () => {
+            try {
+                const t1 = TF.lyrics.EvalWithMetadb(handle);
+                if (t1 && t1.trim()) return t1;
+                const t2 = TF.unsyncedLyrics.EvalWithMetadb(handle);
+                if (t2 && t2.trim()) return t2;
+            } catch (e) {}
+            return "";
+        };
+
+        const readSidecar = () => {
+            if (!p || /^https?:\/\//i.test(p)) return "";
             const base = this.stripExt(p);
             const candidates = [base + ".lrc", base + ".LRC", base + ".txt"];
             for (const cand of candidates) {
                 try {
                     if (utils.FileExists(cand)) {
                         const txt = utils.ReadTextFile(cand, 0);
-                        if (txt && txt.trim()) {
-                            raw = txt;
-                            break;
-                        }
+                        if (txt && txt.trim()) return txt;
                     }
                 } catch (e) {}
             }
-        }
+            return "";
+        };
 
-        // 2. Fallback to embedded tags (%lyrics% / %unsynced lyrics%)
-        if (!raw) {
-            try {
-                const t1 = TF.lyrics.EvalWithMetadb(handle);
-                if (t1 && t1.trim()) raw = t1;
-                else {
-                    const t2 = TF.unsyncedLyrics.EvalWithMetadb(handle);
-                    if (t2 && t2.trim()) raw = t2;
-                }
-            } catch (e) {}
+        // For CUE split tracks, prefer embedded tags and skip album-wide sidecar .lrc files.
+        if (isCueTrack) {
+            raw = readEmbedded();
+        } else {
+            raw = readSidecar() || readEmbedded();
         }
 
         const parsed = this.parseLrc(raw);
@@ -334,15 +340,28 @@ const Lyrics = {
         return parsed;
     },
 
-    getActiveIndex(lyricsObj, playbackTime) {
-        if (!lyricsObj || !lyricsObj.synced || !lyricsObj.lines.length) return -1;
+    /** Returns { start, end } covering all lines sharing the active timestamp (supports bilingual lyrics). */
+    getActiveRange(lyricsObj, playbackTime) {
+        if (!lyricsObj || !lyricsObj.synced || !lyricsObj.lines.length) {
+            return { start: -1, end: -1 };
+        }
         const lines = lyricsObj.lines;
-        let idx = -1;
+        let end = -1;
         for (let i = 0; i < lines.length; i++) {
-            if (lines[i].time <= playbackTime + 0.12) idx = i;
+            if (lines[i].time <= playbackTime + 0.12) end = i;
             else break;
         }
-        return idx;
+        if (end < 0) return { start: -1, end: -1 };
+        const t = lines[end].time;
+        let start = end;
+        while (start > 0 && Math.abs(lines[start - 1].time - t) < 0.06) {
+            start--;
+        }
+        return { start, end };
+    },
+
+    getActiveIndex(lyricsObj, playbackTime) {
+        return this.getActiveRange(lyricsObj, playbackTime).start;
     },
 
     clear() {
@@ -381,11 +400,12 @@ const Library = {
     playingDir: "",
     // Manual expand/collapse overrides keyed by dir
     expandedOverrides: new Map(),
-    // Keeps discovered tracks alive in fallback mode when replacing the active playlist
+    // Keeps tracks alive across replacePlaylistWithTracks() in empty-library fallback mode
     fallbackPool: new Map(),
+    _preserveFallbackUntil: 0,
     usingPlaylistFallback: false,
 
-    collectHandles() {
+    collectHandles(forceFresh) {
         this.usingPlaylistFallback = false;
         let lib = null;
         try {
@@ -398,9 +418,14 @@ const Library = {
             return lib;
         }
 
-        // Fallback when Media Library is empty: gather unique tracks across ALL playlists
-        // and preserve previously seen handles so replacing the active playlist never empties the sidebar.
+        // Fallback when Media Library is empty: collect live tracks from all playlists.
+        // Only preserve previously cached tracks during an explicit replacePlaylistWithTracks()
+        // window so deleting tracks or refreshing the library cleanly removes them.
         this.usingPlaylistFallback = true;
+        const preserve = !forceFresh && (Date.now() < this._preserveFallbackUntil);
+        if (!preserve) {
+            this.fallbackPool.clear();
+        }
         const plCount = plman.PlaylistCount;
         for (let p = 0; p < plCount; p++) {
             let items = null;
@@ -420,8 +445,8 @@ const Library = {
         return combined;
     },
 
-    rebuild() {
-        const handles = this.collectHandles();
+    rebuild(forceFresh) {
+        const handles = this.collectHandles(!!forceFresh);
         this.allTracks = [];
         this.folders = [];
         this.singles = [];
@@ -527,11 +552,12 @@ const Library = {
         this.filteredFolders = [];
         for (const f of this.folders) {
             if (f.name.toLowerCase().indexOf(q) !== -1) {
-                this.filteredFolders.push(f);
+                this.filteredFolders.push({ dir: f.dir, name: f.name, tracks: f.tracks, fullTracks: f.tracks });
             } else {
                 const matched = f.tracks.filter(t => t.searchText.indexOf(q) !== -1);
                 if (matched.length > 0) {
-                    this.filteredFolders.push({ dir: f.dir, name: f.name, tracks: matched });
+                    // Preserve fullTracks so folder/child play, replace, append, and favorite never operate on a partial subset.
+                    this.filteredFolders.push({ dir: f.dir, name: f.name, tracks: matched, fullTracks: f.tracks });
                 }
             }
         }
@@ -551,6 +577,10 @@ const Library = {
         if (!tracks || tracks.length === 0) return;
         const ap = this.ensureActivePlaylist();
         if (ap < 0) return;
+        // Preserve fallbackPool during the clear+insert event burst so other folders stay in the sidebar.
+        if (this.usingPlaylistFallback) {
+            this._preserveFallbackUntil = Date.now() + 900;
+        }
         const list = fb.CreateHandleList();
         for (const t of tracks) list.Add(t.handle || t);
         try {

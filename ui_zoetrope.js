@@ -27,12 +27,15 @@ const ZoetropeView = {
     slideTimer: 0,
     slideLastMs: 0,
     hintedDir: 0,       // set by Prev/Next buttons or arrow keys
+    hintedAt: 0,
+    wheelCooldownUntil: 0,
 
     // Lyrics smooth scroll state
     lyricScrollY: 0,
     lyricTargetScrollY: 0,
     lyricScrollTimer: 0,
     lyricMaxScroll: 0,
+    lyricTopOffsets: [],
     lyricLinesRect: [], // hitboxes for click-to-seek
     lastActiveLyric: -1,
     manualLyricUntil: 0,
@@ -50,7 +53,7 @@ const ZoetropeView = {
         return this.openTarget === 1 || this.openProgress > 0.01;
     },
 
-    buildFrame(handle) {
+    buildFrame(handle, loadLyricsNow) {
         if (!handle) return null;
         const fallback = (handle.Path || handle.RawPath || "").replace(/^.*[\\\/]/, "").replace(/\.[^.]+$/, "");
         return {
@@ -59,12 +62,23 @@ const ZoetropeView = {
             title: (TF.title.EvalWithMetadb(handle) || fallback || "Unknown").trim(),
             artist: (TF.artist.EvalWithMetadb(handle) || TF.albumArtist.EvalWithMetadb(handle) || "").trim(),
             album: (TF.album.EvalWithMetadb(handle) || "").trim(),
-            lyrics: Lyrics.get(handle)
+            // Defer synchronous .lrc disk reads until Zoetrope is actually visible.
+            lyrics: loadLyricsNow ? Lyrics.get(handle) : null
         };
+    },
+
+    updateCurrentMeta(handle) {
+        if (!handle || !this.currentFrame) return;
+        if (trackKeyOf(handle) !== this.currentFrame.key) return;
+        const fallback = (handle.Path || handle.RawPath || "").replace(/^.*[\\\/]/, "").replace(/\.[^.]+$/, "");
+        this.currentFrame.title = (TF.title.EvalWithMetadb(handle) || fallback || "Unknown").trim();
+        this.currentFrame.artist = (TF.artist.EvalWithMetadb(handle) || TF.albumArtist.EvalWithMetadb(handle) || "").trim();
+        this.currentFrame.album = (TF.album.EvalWithMetadb(handle) || "").trim();
     },
 
     hintDirection(dir) {
         this.hintedDir = dir < 0 ? -1 : 1;
+        this.hintedAt = Date.now();
     },
 
     syncTrack(handle, forceInstant) {
@@ -72,11 +86,13 @@ const ZoetropeView = {
         const curKey = this.currentFrame ? this.currentFrame.key : "";
         if (nextKey === curKey && !forceInstant) return;
 
-        const nextFrame = this.buildFrame(handle);
+        const nextFrame = this.buildFrame(handle, this.isOpen());
         if (!nextFrame) {
             this.currentFrame = null;
             this.prevFrame = null;
             this.slideProgress = 1;
+            this.hintedDir = 0;
+            this.lyricLinesRect = [];
             return;
         }
 
@@ -84,10 +100,13 @@ const ZoetropeView = {
             this.prevFrame = null;
             this.currentFrame = nextFrame;
             this.slideProgress = 1;
+            this.hintedDir = 0;
         } else {
             this.prevFrame = this.currentFrame;
             this.currentFrame = nextFrame;
-            this.slideDir = this.hintedDir !== 0 ? this.hintedDir : 1;
+            // Expire stale direction hints (e.g., user pressed Prev on a single-track repeat).
+            const hintValid = (this.hintedDir !== 0) && (Date.now() - this.hintedAt < 1200);
+            this.slideDir = hintValid ? this.hintedDir : 1;
             this.hintedDir = 0;
             this.slideProgress = 0;
             this.startSlideAnim();
@@ -97,12 +116,17 @@ const ZoetropeView = {
         this.lyricTargetScrollY = 0;
         this.lastActiveLyric = -1;
         this.manualLyricUntil = 0;
+        this.lyricLinesRect = [];
     },
 
     open() {
-        if (!fb.GetNowPlaying()) return;
-        if (!this.currentFrame || this.currentFrame.key !== trackKeyOf(fb.GetNowPlaying())) {
-            this.syncTrack(fb.GetNowPlaying(), true);
+        const np = fb.GetNowPlaying();
+        if (!np) return;
+        if (!this.currentFrame || this.currentFrame.key !== trackKeyOf(np)) {
+            this.syncTrack(np, true);
+        }
+        if (this.currentFrame && this.currentFrame.lyrics === null) {
+            this.currentFrame.lyrics = Lyrics.get(this.currentFrame.handle);
         }
         this.openTarget = 1;
         this.ensureOpenTimer();
@@ -184,14 +208,16 @@ const ZoetropeView = {
     },
 
     onPlaybackTime() {
-        if (!this.isOpen() || !this.currentFrame || !this.currentFrame.lyrics.synced) return;
-        const activeIdx = Lyrics.getActiveIndex(this.currentFrame.lyrics, fb.PlaybackTime);
-        if (activeIdx !== this.lastActiveLyric) {
-            this.lastActiveLyric = activeIdx;
-            if (Date.now() > this.manualLyricUntil && activeIdx >= 0) {
-                const lineStep = S(42);
-                const centerOff = Math.max(0, Math.floor((this.rect.h - S(160)) * 0.38));
-                this.lyricTargetScrollY = Math.max(0, Math.min(this.lyricMaxScroll, activeIdx * lineStep - centerOff));
+        if (!this.isOpen() || !this.currentFrame || !this.currentFrame.lyrics || !this.currentFrame.lyrics.synced) return;
+        const range = Lyrics.getActiveRange(this.currentFrame.lyrics, fb.PlaybackTime);
+        if (range.start !== this.lastActiveLyric) {
+            this.lastActiveLyric = range.start;
+            if (Date.now() > this.manualLyricUntil && range.start >= 0) {
+                const topOff = (this.lyricTopOffsets && this.lyricTopOffsets[range.start] !== undefined)
+                    ? this.lyricTopOffsets[range.start]
+                    : range.start * S(40);
+                const centerOff = Math.max(0, Math.floor((this.rect.h - S(160)) * 0.36));
+                this.lyricTargetScrollY = Math.max(0, Math.min(this.lyricMaxScroll, topOff - centerOff));
                 this.ensureLyricScrollTimer();
             }
             window.RepaintRect(this.rect.x, this.rect.y, this.rect.w, this.rect.h);
@@ -201,6 +227,7 @@ const ZoetropeView = {
     drawFrame(gr, frame, offsetX, y, w, h, isCurrent) {
         const c = Theme.c;
         const fx = offsetX;
+        if (isCurrent) this.lyricLinesRect = [];
         gr.PushClip(fx, y, w, h);
 
         // Ambient blurred backdrop
@@ -215,45 +242,39 @@ const ZoetropeView = {
             gr.PopClip();
             return;
         }
+        // Lazy-load lyrics only once the overlay actually renders this frame.
+        if (frame.lyrics === null) {
+            frame.lyrics = Lyrics.get(frame.handle);
+        }
 
-        // Proportion: Left ~74% large cover picture frame, Right ~26% lyrics
+        // Proportion: Left ~74% full-bleed cover picture frame, Right ~26% lyrics
         const leftW = Math.round(w * 0.74);
         const rightX = fx + leftW;
         const rightW = Math.max(S(160), w - leftW);
 
-        // --- LEFT 74%: Large illuminated cover art ---
-        const framePadX = Math.max(S(24), Math.round(leftW * 0.055));
-        const framePadTop = S(52);
-        const framePadBot = S(28);
-        const availW = Math.max(S(120), leftW - framePadX * 2);
-        const availH = Math.max(S(120), h - framePadTop - framePadBot);
+        // --- LEFT 74%: Full-bleed illuminated cover art (falls back to @thumb immediately while @full loads) ---
+        const artTarget = Math.min(1200, Math.max(600, Math.round(Math.max(leftW, h) * 1.1)));
+        const coverImg = ArtCache.get(frame.handle, artTarget, "full") || ArtCache.get(frame.handle, 240, "thumb");
 
-        const artTarget = Math.min(1080, Math.max(520, Math.round(Math.min(availW, availH) * 1.4)));
-        const fullImg = ArtCache.get(frame.handle, artTarget, "full");
-
-        if (fullImg) {
-            const box = drawCoverContainRect(fullImg, fx + framePadX, y + framePadTop, availW, availH);
-            // Soft elevated shadow behind the picture frame
-            gr.SetSmoothingMode(4);
-            gr.FillRoundRect(box.x - S(2), box.y + S(8), box.w + S(4), box.h + S(4), S(10), S(10), c.shadowStrong);
-            gr.SetInterpolationMode(7);
-            gr.DrawImage(fullImg, box.x, box.y, box.w, box.h, 0, 0, fullImg.Width, fullImg.Height);
-            gr.DrawRect(box.x, box.y, box.w, box.h, 1, withAlpha(c.borderStrong, 90));
+        if (coverImg) {
+            drawCoverFit(gr, coverImg, fx, y, leftW, h);
+            // Very subtle edge gradient toward the lyrics panel for seamless visual flow
+            const fadeW = Math.min(S(56), Math.round(leftW * 0.1));
+            gr.FillGradRect(fx + leftW - fadeW, y, fadeW, h, 0, withAlpha(c.zoetropeBg, 0), withAlpha(c.zoetropeBg, 140));
         } else {
-            const sq = Math.min(availW, availH, S(560));
+            const sq = Math.min(leftW - S(48), h - S(96), S(540));
             const px = fx + Math.round((leftW - sq) / 2);
-            const py = y + framePadTop + Math.round((availH - sq) / 2);
+            const py = y + Math.round((h - sq) / 2);
             gr.SetSmoothingMode(4);
-            gr.FillRoundRect(px, py + S(8), sq, sq, S(12), S(12), c.shadow);
+            safeFillRoundRect(gr, px, py + S(8), sq, sq, S(12), S(12), c.shadow);
             Icons.drawCoverPlaceholder(gr, px, py, sq, sq, S(12));
         }
 
         // --- RIGHT 26%: Calm Lyrics Panel ---
-        const lPadX = Math.max(S(18), Math.round(rightW * 0.08));
+        const lPadX = Math.max(S(20), Math.round(rightW * 0.08));
         const lX = rightX + lPadX;
         const lW = Math.max(S(100), rightW - lPadX * 2);
 
-        // Minimal song header above lyrics
         const headY = y + S(52);
         gr.GdiDrawText(frame.title, Theme.fonts.titleLg, c.zoetropeLyricActive, lX, headY, lW, S(24), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
         const sub = [frame.artist, frame.album].filter(Boolean).join(" · ");
@@ -262,7 +283,6 @@ const ZoetropeView = {
         }
         gr.DrawLine(lX, headY + S(54), lX + lW, headY + S(54), 1, withAlpha(c.borderStrong, 90));
 
-        // Lyrics body
         const lTop = headY + S(68);
         const lH = Math.max(S(60), (y + h - S(26)) - lTop);
         const lyrics = frame.lyrics;
@@ -270,41 +290,62 @@ const ZoetropeView = {
         if (!lyrics || !lyrics.lines || lyrics.lines.length === 0) {
             gr.GdiDrawText(T("noLyrics"), Theme.fonts.body, c.textMuted, lX, lTop, lW, lH, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         } else {
-            const lineStep = S(42);
             const lines = lyrics.lines;
-            const totalH = lines.length * lineStep + S(120);
-            const maxSc = Math.max(0, totalH - lH);
+            const range = (isCurrent && lyrics.synced) ? Lyrics.getActiveRange(lyrics, fb.PlaybackTime) : { start: -1, end: -1 };
+            const curScroll = isCurrent ? this.lyricScrollY : 0;
+
+            // Compute wrapped heights per line so long lyrics wrap naturally instead of truncating.
+            const baseLineH = S(26);
+            const gapH = S(14);
+            let totalH = S(20);
+            const heights = new Array(lines.length);
+            const offsets = new Array(lines.length);
+            for (let i = 0; i < lines.length; i++) {
+                offsets[i] = totalH;
+                const isAct = (i >= range.start && i <= range.end);
+                const font = isAct ? Theme.fonts.lyricActive : Theme.fonts.lyric;
+                let wrappedCount = 1;
+                try {
+                    const est = gr.EstimateLineWrap(lines[i].text, font, lW);
+                    if (Array.isArray(est)) wrappedCount = Math.max(1, Math.floor(est.length / 2));
+                } catch (e) {}
+                const rowH = wrappedCount * baseLineH + gapH;
+                heights[i] = rowH;
+                totalH += rowH;
+            }
+            totalH += S(100);
+
             if (isCurrent) {
+                this.lyricTopOffsets = offsets;
+                const maxSc = Math.max(0, totalH - lH);
                 this.lyricMaxScroll = maxSc;
                 this.lyricScrollY = Math.max(0, Math.min(this.lyricScrollY, maxSc));
                 this.lyricTargetScrollY = Math.max(0, Math.min(this.lyricTargetScrollY, maxSc));
-                this.lyricLinesRect = [];
             }
 
-            const curScroll = isCurrent ? this.lyricScrollY : 0;
-            const activeIdx = (isCurrent && lyrics.synced) ? Lyrics.getActiveIndex(lyrics, fb.PlaybackTime) : -1;
-
             gr.PushClip(lX - S(4), lTop, lW + S(8), lH);
+            let ly = lTop + S(20) - curScroll;
             for (let i = 0; i < lines.length; i++) {
-                const ly = lTop + S(20) + i * lineStep - curScroll;
-                if (ly + lineStep < lTop || ly > lTop + lH) continue;
+                const rowH = heights[i];
+                if (ly + rowH >= lTop && ly <= lTop + lH) {
+                    const isAct = (i >= range.start && i <= range.end);
+                    const isHover = (isCurrent && this.hoverLyricIdx === i && lyrics.synced);
+                    const font = isAct ? Theme.fonts.lyricActive : Theme.fonts.lyric;
+                    let col = isAct ? c.zoetropeLyricActive : c.zoetropeLyricDim;
+                    if (isHover && !isAct) col = withAlpha(c.zoetropeLyricActive, 210);
 
-                const isAct = (i === activeIdx);
-                const isHover = (isCurrent && this.hoverLyricIdx === i && lyrics.synced);
-                const font = isAct ? Theme.fonts.lyricActive : Theme.fonts.lyric;
-                let col = isAct ? c.zoetropeLyricActive : c.zoetropeLyricDim;
-                if (isHover && !isAct) col = withAlpha(c.zoetropeLyricActive, 210);
-
-                gr.GdiDrawText(
-                    lines[i].text,
-                    font,
-                    col,
-                    lX, ly, lW, lineStep,
-                    DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX
-                );
-                if (isCurrent) {
-                    this.lyricLinesRect.push({ idx: i, time: lines[i].time, x: lX, y: ly, w: lW, h: lineStep });
+                    gr.GdiDrawText(
+                        lines[i].text,
+                        font,
+                        col,
+                        lX, ly, lW, rowH - gapH + S(6),
+                        DT_LEFT | DT_WORDBREAK | DT_NOPREFIX
+                    );
+                    if (isCurrent) {
+                        this.lyricLinesRect.push({ idx: i, time: lines[i].time, x: lX, y: ly, w: lW, h: rowH });
+                    }
                 }
+                ly += rowH;
             }
             gr.PopClip();
         }
@@ -377,7 +418,7 @@ const ZoetropeView = {
 
         const isDark = Theme.mode === "dark";
         if (this.hoverBtnId === "theme") gr.FillSolidRect(themeX, oy, wbW, wbH, c.zoetropeArrowBg);
-        Icons.drawSunMoon(gr, themeX + wbW / 2, oy + wbH / 2, Sf(8.6), isDark, this.hoverBtnId === "theme" ? c.accent : c.iconMain, c.zoetropeBg);
+        Icons.drawSunMoon(gr, themeX + wbW / 2, oy + wbH / 2, Sf(8.6), isDark, this.hoverBtnId === "theme" ? c.accent : c.iconMain);
         if (this.hoverBtnId === "win_min") gr.FillSolidRect(minX, oy, wbW, wbH, c.zoetropeArrowBg);
         gr.DrawLine(minX + S(15), oy + wbH / 2, minX + wbW - S(15), oy + wbH / 2, Sf(1.5), c.iconMain);
         if (this.hoverBtnId === "win_max") gr.FillSolidRect(maxX, oy, wbW, wbH, c.zoetropeArrowBg);
@@ -400,11 +441,6 @@ const ZoetropeView = {
             Icons.drawChevronLeft(gr, this.prevArrowRect.x + arrowS / 2, this.prevArrowRect.y + arrowS / 2, Sf(7.5), this.hoverBtnId === "prev_frame" ? c.accent : c.text);
             gr.FillEllipse(this.nextArrowRect.x, this.nextArrowRect.y, arrowS, arrowS, c.zoetropeArrowBg);
             Icons.drawChevronRight(gr, this.nextArrowRect.x + arrowS / 2, this.nextArrowRect.y + arrowS / 2, Sf(7.5), this.hoverBtnId === "next_frame" ? c.accent : c.text);
-        }
-
-        // Fade scrim on opening/closing transition
-        if (openEase < 0.99) {
-            gr.FillSolidRect(x, y, w, h, withAlpha(c.bg, Math.round(255 * (1 - openEase))));
         }
 
         gr.PopClip();
@@ -533,11 +569,15 @@ const ZoetropeView = {
             this.ensureLyricScrollTimer();
             return true;
         }
-        // Wheel over the big picture frame slides smoothly between tracks!
+        // Wheel over the big picture frame slides smoothly between tracks (debounced for trackpads).
+        const now = Date.now();
+        if (now < this.wheelCooldownUntil) return true;
         if (step > 0) {
+            this.wheelCooldownUntil = now + 280;
             this.hintDirection(-1);
             fb.Prev();
         } else if (step < 0) {
+            this.wheelCooldownUntil = now + 280;
             this.hintDirection(1);
             fb.Next();
         }

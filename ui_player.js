@@ -68,13 +68,14 @@ const PlayerBar = {
 
     getModeTooltip() {
         const order = plman.PlaybackOrder;
+        if (order === 1) return T("tipModeRepeatList");
         if (order === 2) return T("tipModeRepeatOne");
         if (order === 3 || order === 4 || order === 5 || order === 6) return T("tipModeShuffle");
-        return T("tipModeRepeatList");
+        return T("tipModeDefault");
     },
 
     cyclePlaybackMode() {
-        // Cycle cleanly between List Repeat (1) -> Track Repeat (2) -> Shuffle (4) -> List Repeat (1)
+        // Cycle: Default (0) -> List Repeat (1) -> Track Repeat (2) -> Shuffle (4) -> List Repeat (1)
         const order = plman.PlaybackOrder;
         if (order === 1) plman.PlaybackOrder = 2;
         else if (order === 2) plman.PlaybackOrder = 4;
@@ -165,7 +166,11 @@ const PlayerBar = {
 
         if (this.nowPlaying.handle && this.hoverId === "cover") {
             gr.FillSolidRect(covX, covY, covS, covS, RGBA(0, 0, 0, 88));
-            Icons.drawChevronDown(gr, covX + covS / 2, covY + covS / 2, Sf(6.5), RGB(255, 255, 255));
+            if (ZoetropeView.isOpen()) {
+                Icons.drawChevronDown(gr, covX + covS / 2, covY + covS / 2, Sf(6.5), RGB(255, 255, 255));
+            } else {
+                Icons.drawChevronUp(gr, covX + covS / 2, covY + covS / 2, Sf(6.5), RGB(255, 255, 255));
+            }
         }
 
         if (!this.nowPlaying.handle) {

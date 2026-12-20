@@ -245,22 +245,21 @@ const WaveformBar = {
                 this.followSpeed = 0;
                 this.waveTarget = 0;
                 this.waveProgress = 0;
-                this.currentPathKey = "";
+                // Keep currentPathKey so broken/undecodable files don't retry on every metadata refresh.
                 this.repaintOverlay();
             }
         }
     },
 
     getHotRect() {
-        const halfHot = S(12); // 24px vertical trigger hot zone
+        // Keep the trigger zone tight around the baseline so it never steals clicks from the last playlist row.
+        const halfHot = S(11);
         const baseY = this.rect.y;
-        const expanded = this.uiTarget === 1 || this.uiProgress > 0.01 || this.dragging;
-        const top = expanded ? Math.max(0, baseY - S(46)) : baseY - halfHot;
         return {
             x: this.rect.x,
-            y: top,
+            y: baseY - halfHot,
             w: this.rect.w,
-            h: (baseY + halfHot) - top
+            h: halfHot * 2 + S(2)
         };
     },
 
@@ -289,9 +288,10 @@ const WaveformBar = {
             // Subtle backdrop scrim behind the waveform so playlist text stays calm
             const scrimH = Math.round((maxWaveH + S(12)) * activeWaveEase);
             if (scrimH > 0) {
+                // Angle 89 avoids a known GDI+/JSplitter artifact at exact 90 degrees.
                 gr.FillGradRect(
                     x, baseY - scrimH, w, scrimH,
-                    90,
+                    89,
                     withAlpha(c.bgPlayer, 0),
                     withAlpha(c.bgPlayer, Math.round(230 * activeWaveEase))
                 );
@@ -364,15 +364,17 @@ const WaveformBar = {
             const timeCol = withAlpha(c.textMuted, restAlpha);
             const ty = baseY + S(4);
             gr.GdiDrawText(leftTime, Theme.fonts.tiny, timeCol, x + S(12), ty, S(64), S(14), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-            gr.GdiDrawText(rightTime, Theme.fonts.tiny, timeCol, x + w - S(76), ty, S(64), S(14), DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+            if (len > 0) {
+                gr.GdiDrawText(rightTime, Theme.fonts.tiny, timeCol, x + w - S(76), ty, S(64), S(14), DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+            }
         }
 
         // 5. Floating orange time capsule with downward pointer triangle (interactive state only)
         const pillAlpha = Math.round(255 * uiEase);
         if (pillAlpha > 6 && fb.IsPlaying) {
-            const pillText = `${leftTime} / ${rightTime}`;
+            const pillText = len > 0 ? `${leftTime} / ${rightTime}` : leftTime;
             const textW = gr.CalcTextWidth(pillText, Theme.fonts.tinyBold, true);
-            const pillW = Math.max(S(82), textW + S(20));
+            const pillW = Math.max(S(len > 0 ? 82 : 52), textW + S(20));
             const pillH = S(22);
             const triH = S(5);
             const triHalfW = S(4.5);
@@ -387,7 +389,7 @@ const WaveformBar = {
             const fgCol = withAlpha(c.textOnAccent, pillAlpha);
 
             gr.SetSmoothingMode(4);
-            gr.FillRoundRect(pillX, pillY, pillW, pillH, pillH / 2, pillH / 2, bgCol);
+            safeFillRoundRect(gr, pillX, pillY, pillW, pillH, pillH / 2, pillH / 2, bgCol);
             const tipX = Math.max(pillX + pillH / 2, Math.min(pillX + pillW - pillH / 2, playedX));
             const triTopY = pillY + pillH - Sf(0.8);
             gr.FillPolygon(bgCol, 0, [
