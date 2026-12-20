@@ -75,6 +75,7 @@ const THEMES = {
         playBtnFg: RGB(255, 255, 255),
         playBtnHover: RGB(232, 138, 46),
         heartActive: RGB(232, 93, 74),
+        heartBg: RGBA(232, 93, 74, 24),
         danger: RGB(220, 68, 56),
         dangerBg: RGBA(220, 68, 56, 22),
         waveBg: RGB(214, 212, 208),
@@ -124,6 +125,7 @@ const THEMES = {
         playBtnFg: RGB(18, 20, 24),
         playBtnHover: RGB(240, 147, 54),
         heartActive: RGB(238, 102, 86),
+        heartBg: RGBA(238, 102, 86, 36),
         danger: RGB(242, 98, 86),
         dangerBg: RGBA(242, 98, 86, 32),
         waveBg: RGB(66, 71, 80),
@@ -156,6 +158,8 @@ const THEMES = {
 const I18N = {
     en: {
         emptyLibrary: "Click ⚙ at top-right to add music",
+        favCollection: "Favorites",
+        emptyFavorites: "Heart tracks or folders to pin them here",
         emptyPlaylist: "Playlist is empty",
         searchPlaceholder: "Search...",
         tracksCount: "tracks",
@@ -225,6 +229,8 @@ const I18N = {
     },
     zh: {
         emptyLibrary: "点击右上角 ⚙ 导入音乐",
+        favCollection: "我喜欢的",
+        emptyFavorites: "给歌曲或文件夹点爱心即可置顶到这里",
         emptyPlaylist: "播放列表为空",
         searchPlaceholder: "搜索...",
         tracksCount: "首",
@@ -360,6 +366,7 @@ const Theme = {
             lyricActive: gdi.Font(fam, fs(18), 1),
             search: gdi.Font(fam, fs(12), 0)
         };
+        if (typeof resetTooltip === "function") resetTooltip();
     },
 
     setMode(mode, save = true) {

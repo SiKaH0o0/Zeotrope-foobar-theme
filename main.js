@@ -13,7 +13,7 @@
 
 window.DefineScript("Zeotrope", {
     author: "Jeluid",
-    version: "2.0.0",
+    version: "2.1.0",
     features: { grab_focus: true, drag_n_drop: false }
 });
 
@@ -104,10 +104,22 @@ try {
 // Shared native tooltip with per-move ownership so tooltips never linger across panels
 let gTooltip = null;
 let gTooltipUpdated = false;
+function resetTooltip() {
+    if (gTooltip) {
+        try { gTooltip.Deactivate(); } catch (e) {}
+        gTooltip = null;
+    }
+}
 function setTooltip(text) {
     gTooltipUpdated = true;
     if (!gTooltip) {
-        try { gTooltip = window.CreateTooltip("Segoe UI", 12, 0); } catch (e) { return; }
+        try {
+            const fam = (typeof Theme !== "undefined" && typeof Theme.pickFontFamily === "function")
+                ? Theme.pickFontFamily()
+                : "Segoe UI";
+            const sz = (typeof S === "function") ? Math.max(10, S(12)) : 12;
+            gTooltip = window.CreateTooltip(fam, sz, 0);
+        } catch (e) { return; }
     }
     if (text) {
         if (gTooltip.Text !== text) gTooltip.Text = text;

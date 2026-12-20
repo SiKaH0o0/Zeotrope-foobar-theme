@@ -125,7 +125,12 @@ const WaveformBar = {
         }
 
         this.repaintOverlay();
-        if (!moving) this.stopAnimTimer();
+        if (!moving) {
+            if (this.uiProgress === 0 && !this.inHotZone && !this.dragging) {
+                this.hoverX = -1;
+            }
+            this.stopAnimTimer();
+        }
     },
 
     ensureTimer() {
@@ -369,10 +374,14 @@ const WaveformBar = {
             }
         }
 
-        // 5. Floating orange time capsule with downward pointer triangle (interactive state only)
+        // 5. Floating orange time capsule following the mouse cursor (previewing hovered timestamp)
         const pillAlpha = Math.round(255 * uiEase);
         if (pillAlpha > 6 && fb.IsPlaying) {
-            const pillText = len > 0 ? `${leftTime} / ${rightTime}` : leftTime;
+            const hasHover = (this.hoverX >= 0 && w > 0);
+            const anchorX = hasHover ? Math.max(x, Math.min(x + w, this.hoverX)) : playedX;
+            const previewTime = (hasHover && len > 0) ? ((anchorX - x) / w) * len : pos;
+            const pillTimeStr = formatTime(previewTime);
+            const pillText = len > 0 ? `${pillTimeStr} / ${rightTime}` : leftTime;
             const textW = gr.CalcTextWidth(pillText, Theme.fonts.tinyBold, true);
             const pillW = Math.max(S(len > 0 ? 82 : 52), textW + S(20));
             const pillH = S(22);
@@ -380,7 +389,7 @@ const WaveformBar = {
             const triHalfW = S(4.5);
             const padX = S(10);
 
-            const pillX = Math.max(x + padX, Math.min(x + w - padX - pillW, Math.round(playedX - pillW / 2)));
+            const pillX = Math.max(x + padX, Math.min(x + w - padX - pillW, Math.round(anchorX - pillW / 2)));
             const waveClearance = (currentWavePeak > 0) ? (currentWavePeak + S(6)) : S(12);
             const floatOffset = Math.round(S(5) * (1 - uiEase));
             const pillY = Math.max(S(4), Math.round(baseY - waveClearance - triH - pillH + floatOffset));
@@ -390,7 +399,7 @@ const WaveformBar = {
 
             gr.SetSmoothingMode(4);
             safeFillRoundRect(gr, pillX, pillY, pillW, pillH, pillH / 2, pillH / 2, bgCol);
-            const tipX = Math.max(pillX + pillH / 2, Math.min(pillX + pillW - pillH / 2, playedX));
+            const tipX = Math.max(pillX + pillH / 2, Math.min(pillX + pillW - pillH / 2, anchorX));
             const triTopY = pillY + pillH - Sf(0.8);
             gr.FillPolygon(bgCol, 0, [
                 tipX - triHalfW, triTopY,
@@ -430,6 +439,7 @@ const WaveformBar = {
         }
 
         if (hot) {
+            const moved = (x !== this.hoverX);
             this.hoverX = x;
             if (!this.inHotZone) {
                 this.inHotZone = true;
@@ -440,13 +450,14 @@ const WaveformBar = {
                         this.setExpanded(true);
                     }
                 }, 90);
+            } else if (moved && this.uiProgress > 0.01) {
+                this.repaintOverlay();
             }
             return false;
         }
 
         if (this.inHotZone) {
             this.inHotZone = false;
-            this.hoverX = -1;
             this.stopHoverDelay();
             this.setExpanded(false);
             return true;
@@ -460,7 +471,6 @@ const WaveformBar = {
         const stillHot = (x !== undefined && y !== undefined) ? pointInRect(x, y, this.getHotRect()) : this.inHotZone;
         this.inHotZone = stillHot;
         if (!stillHot) {
-            this.hoverX = -1;
             this.setExpanded(false);
         }
         return true;
@@ -470,7 +480,6 @@ const WaveformBar = {
         this.stopHoverDelay();
         this.inHotZone = false;
         if (!this.dragging) {
-            this.hoverX = -1;
             this.setExpanded(false);
         }
     }

@@ -400,6 +400,7 @@ const Library = {
     playingDir: "",
     // Manual expand/collapse overrides keyed by dir
     expandedOverrides: new Map(),
+    favExpanded: false,
     // Keeps tracks alive across replacePlaylistWithTracks() in empty-library fallback mode
     fallbackPool: new Map(),
     _preserveFallbackUntil: 0,
@@ -418,6 +419,54 @@ const Library = {
                 }
             }
         } catch (e) {}
+        this.favExpanded = !!window.GetProperty("Zeotrope.FavExpanded", false);
+    },
+
+    isFavoritesExpanded() {
+        if (this.searchQuery && this.searchQuery.trim().length > 0) return true;
+        return this.favExpanded;
+    },
+
+    toggleFavoritesExpanded() {
+        this.favExpanded = !this.favExpanded;
+        window.SetProperty("Zeotrope.FavExpanded", this.favExpanded);
+    },
+
+    /**
+     * Collect favorited folders (all tracks hearted) and favorited individual tracks
+     * (singles or hearted tracks inside partially-hearted folders).
+     */
+    getFavoritesView() {
+        const q = (this.searchQuery || "").trim().toLowerCase();
+        const favFolders = [];
+        const favTracks = [];
+        const allTracks = [];
+        const seenKeys = new Set();
+
+        for (const f of this.folders) {
+            if (Favorites.hasAll(f.tracks)) {
+                for (const t of f.tracks) {
+                    if (!seenKeys.has(t.key)) { seenKeys.add(t.key); allTracks.push(t); }
+                }
+                if (!q || f.name.toLowerCase().indexOf(q) !== -1 || f.tracks.some(t => t.searchText.indexOf(q) !== -1)) {
+                    favFolders.push(f);
+                }
+            } else {
+                for (const t of f.tracks) {
+                    if (Favorites.has(t.key)) {
+                        if (!seenKeys.has(t.key)) { seenKeys.add(t.key); allTracks.push(t); }
+                        if (!q || t.searchText.indexOf(q) !== -1) favTracks.push(t);
+                    }
+                }
+            }
+        }
+        for (const t of this.singles) {
+            if (Favorites.has(t.key)) {
+                if (!seenKeys.has(t.key)) { seenKeys.add(t.key); allTracks.push(t); }
+                if (!q || t.searchText.indexOf(q) !== -1) favTracks.push(t);
+            }
+        }
+        return { favFolders, favTracks, allTracks, totalCount: allTracks.length };
     },
 
     saveHidden() {

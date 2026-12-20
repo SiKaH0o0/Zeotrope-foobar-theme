@@ -219,10 +219,34 @@ const Sidebar = {
             Icons.drawSearch(gr, sx + iconBtn / 2, topBtnY + iconBtn / 2, Sf(6.2), this.hoverTopBtn === "search" ? c.text : c.iconMuted);
         }
 
-        // --- LIBRARY LIST: Folders (A-Z) on top, Singles below ---
+        // --- LIBRARY LIST: Pinned Favorites on top, Folders (A-Z), Singles below ---
         const listTop = y + topH;
         const listH = Math.max(0, h - topH);
         const flat = [];
+        const hasQuery = !!(Library.searchQuery && Library.searchQuery.trim().length > 0);
+        const hasAnyMusic = (Library.folders.length > 0 || Library.singles.length > 0);
+
+        if (hasAnyMusic) {
+            const favView = Library.getFavoritesView();
+            const showFav = !hasQuery || favView.favFolders.length > 0 || favView.favTracks.length > 0;
+            if (showFav) {
+                const favExp = Library.isFavoritesExpanded();
+                flat.push({ type: "fav_header", favView, expanded: favExp, h: S(54) });
+                if (favExp) {
+                    if (favView.favFolders.length === 0 && favView.favTracks.length === 0) {
+                        flat.push({ type: "fav_empty", h: S(34) });
+                    } else {
+                        for (const ff of favView.favFolders) {
+                            flat.push({ type: "fav_folder", folder: ff, h: S(44) });
+                        }
+                        for (const ft of favView.favTracks) {
+                            flat.push({ type: "fav_track", track: ft, favAll: favView.allTracks, h: S(40) });
+                        }
+                    }
+                }
+                flat.push({ type: "sep", h: S(9) });
+            }
+        }
 
         for (const folder of Library.filteredFolders) {
             const expanded = Library.isFolderExpanded(folder.dir);
@@ -264,7 +288,118 @@ const Sidebar = {
                 const isHover = (this.hoverRowIdx === i);
                 const actions = [];
 
-                if (item.type === "folder") {
+                if (item.type === "fav_header") {
+                    const fv = item.favView;
+                    if (isHover) {
+                        gr.SetSmoothingMode(4);
+                        gr.FillRoundRect(rx, cy + S(2), rowW, item.h - S(4), S(7), S(7), c.bgHover);
+                    }
+                    const cov = S(38);
+                    const covX = rx + S(6);
+                    const covY = cy + Math.floor((item.h - cov) / 2);
+                    gr.SetSmoothingMode(4);
+                    safeFillRoundRect(gr, covX, covY, cov, cov, S(6), S(6), c.heartBg);
+                    Icons.drawHeart(gr, covX + cov / 2, covY + cov / 2, Sf(8.2), true, c.heartActive);
+
+                    let textRightReserve = S(8);
+                    if (isHover && fv.allTracks.length > 0) {
+                        const ab = S(24);
+                        const gap = S(2);
+                        const addX = rx + rowW - ab - S(4);
+                        const playX = addX - ab - gap;
+                        const ay = cy + Math.floor((item.h - ab) / 2);
+                        actions.push({ id: "replace", x: playX, y: ay, w: ab, h: ab, tip: T("tipReplacePlay") });
+                        actions.push({ id: "append", x: addX, y: ay, w: ab, h: ab, tip: T("tipAppend") });
+                        textRightReserve = (rx + rowW - playX) + S(6);
+                        Icons.drawReplacePlay(gr, playX + ab / 2, ay + ab / 2, Sf(5.6), this.hoverActionId === "replace" ? c.accent : c.iconMain);
+                        Icons.drawPlus(gr, addX + ab / 2, ay + ab / 2, Sf(5.2), this.hoverActionId === "append" ? c.accent : c.iconMain);
+                    }
+
+                    const tx = covX + cov + S(10);
+                    const tw = Math.max(S(30), rx + rowW - tx - textRightReserve);
+                    gr.GdiDrawText(T("favCollection"), Theme.fonts.bodyBold, c.text, tx, cy + S(9), tw, S(19), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+                    const cnt = fv.totalCount;
+                    const countLabel = Theme.lang === "zh"
+                        ? `${cnt} ${T("tracksCount")}`
+                        : `${cnt} ${cnt === 1 ? T("trackSingular") : T("tracksCount")}`;
+                    gr.GdiDrawText(countLabel, Theme.fonts.tiny, c.textMuted, tx, cy + S(29), tw, S(15), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+                } else if (item.type === "fav_empty") {
+                    gr.DrawLine(rx + S(14), cy, rx + S(14), cy + item.h, 1, c.divider);
+                    gr.GdiDrawText(T("emptyFavorites"), Theme.fonts.tiny, c.textMuted, rx + S(26), cy, Math.max(S(40), rowW - S(32)), item.h, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+                } else if (item.type === "sep") {
+                    const syLine = cy + Math.floor(item.h / 2);
+                    gr.DrawLine(rx + S(8), syLine, rx + rowW - S(8), syLine, 1, c.divider);
+                } else if (item.type === "fav_folder") {
+                    const f = item.folder;
+                    const isPlayingFolder = (f.dir === Library.playingDir);
+                    const indentX = rx + S(22);
+                    const childW = Math.max(S(40), rx + rowW - indentX);
+                    gr.DrawLine(rx + S(14), cy, rx + S(14), cy + item.h, 1, c.divider);
+                    if (isHover) {
+                        gr.SetSmoothingMode(4);
+                        gr.FillRoundRect(indentX, cy + S(2), childW, item.h - S(4), S(6), S(6), c.bgHover);
+                    } else if (isPlayingFolder) {
+                        gr.SetSmoothingMode(4);
+                        gr.FillRoundRect(indentX, cy + S(2), childW, item.h - S(4), S(6), S(6), c.bgSelectedSoft);
+                    }
+                    const fCov = S(26);
+                    const fCovX = indentX + S(6);
+                    const fCovY = cy + Math.floor((item.h - fCov) / 2);
+                    Icons.drawFolder(gr, fCovX, fCovY, fCov, fCov, isPlayingFolder ? c.bgSelectedSoft : c.folderBg, isPlayingFolder ? c.accent : c.folderFg);
+
+                    let rightRes = S(6);
+                    if (isHover) {
+                        const ab = S(22);
+                        const addX = indentX + childW - ab - S(3);
+                        const playX = addX - ab - S(1);
+                        const heartX = playX - ab - S(1);
+                        const ay = cy + Math.floor((item.h - ab) / 2);
+                        actions.push({ id: "heart", x: heartX, y: ay, w: ab, h: ab, tip: T("tipUnfav") });
+                        actions.push({ id: "replace", x: playX, y: ay, w: ab, h: ab, tip: T("tipReplacePlay") });
+                        actions.push({ id: "append", x: addX, y: ay, w: ab, h: ab, tip: T("tipAppend") });
+                        rightRes = (indentX + childW - heartX) + S(4);
+                        Icons.drawHeart(gr, heartX + ab / 2, ay + ab / 2, Sf(5), true, c.heartActive);
+                        Icons.drawReplacePlay(gr, playX + ab / 2, ay + ab / 2, Sf(4.8), this.hoverActionId === "replace" ? c.accent : c.iconMain);
+                        Icons.drawPlus(gr, addX + ab / 2, ay + ab / 2, Sf(4.6), this.hoverActionId === "append" ? c.accent : c.iconMuted);
+                    }
+                    const tx = fCovX + fCov + S(8);
+                    const tw = Math.max(S(30), indentX + childW - tx - rightRes);
+                    gr.GdiDrawText(f.name, Theme.fonts.smallBold, isPlayingFolder ? c.accentText : c.text, tx, cy + S(6), tw, S(17), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+                    const fc = f.tracks.length;
+                    const fcLabel = Theme.lang === "zh" ? `${fc} ${T("tracksCount")}` : `${fc} ${fc === 1 ? T("trackSingular") : T("tracksCount")}`;
+                    gr.GdiDrawText(fcLabel, Theme.fonts.tiny, c.textMuted, tx, cy + S(23), tw, S(14), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+                } else if (item.type === "fav_track") {
+                    const tr = item.track;
+                    const isPlaying = (tr.key === playingKey);
+                    const indentX = rx + S(22);
+                    const childW = Math.max(S(40), rx + rowW - indentX);
+                    gr.DrawLine(rx + S(14), cy, rx + S(14), cy + item.h, 1, c.divider);
+                    if (isPlaying) {
+                        gr.SetSmoothingMode(4);
+                        gr.FillRoundRect(indentX, cy + S(2), childW, item.h - S(4), S(6), S(6), c.bgSelectedSoft);
+                    } else if (isHover) {
+                        gr.SetSmoothingMode(4);
+                        gr.FillRoundRect(indentX, cy + S(2), childW, item.h - S(4), S(6), S(6), c.bgHover);
+                    }
+                    let rightRes = S(6);
+                    if (isHover) {
+                        const ab = S(22);
+                        const addX = indentX + childW - ab - S(3);
+                        const heartX = addX - ab - S(1);
+                        const ay = cy + Math.floor((item.h - ab) / 2);
+                        actions.push({ id: "heart", x: heartX, y: ay, w: ab, h: ab, tip: T("tipUnfav") });
+                        actions.push({ id: "append", x: addX, y: ay, w: ab, h: ab, tip: T("tipAppend") });
+                        rightRes = (indentX + childW - heartX) + S(4);
+                        Icons.drawHeart(gr, heartX + ab / 2, ay + ab / 2, Sf(5), true, c.heartActive);
+                        Icons.drawPlus(gr, addX + ab / 2, ay + ab / 2, Sf(4.6), this.hoverActionId === "append" ? c.accent : c.iconMuted);
+                    }
+                    const tx = indentX + S(10);
+                    const tw = Math.max(S(30), indentX + childW - tx - rightRes);
+                    gr.GdiDrawText(tr.title, isPlaying ? Theme.fonts.smallBold : Theme.fonts.small, isPlaying ? c.accentText : c.text, tx, cy + S(4), tw, S(17), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+                    if (tr.artist) {
+                        gr.GdiDrawText(tr.artist, Theme.fonts.tiny, isPlaying ? withAlpha(c.accentText, 185) : c.textMuted, tx, cy + S(21), tw, S(14), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+                    }
+                } else if (item.type === "folder") {
                     const f = item.folder;
                     const isPlayingFolder = (f.dir === Library.playingDir);
                     if (isHover) {
@@ -392,7 +527,9 @@ const Sidebar = {
                     gr.GdiDrawText(tr.artist || " ", Theme.fonts.tiny, c.textMuted, tx, cy + S(27), tw, S(15), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
                 }
 
-                this.rows.push({ idx: i, x: rx, y: cy, w: rowW, h: item.h, type: item.type, data: item, actions });
+                if (item.type !== "sep" && item.type !== "fav_empty") {
+                    this.rows.push({ idx: i, x: rx, y: cy, w: rowW, h: item.h, type: item.type, data: item, actions });
+                }
             }
             cy += item.h;
         }
@@ -445,7 +582,11 @@ const Sidebar = {
             // Hover action icons take priority
             for (const a of r.actions) {
                 if (pointInRect(x, y, a)) {
-                    if (r.type === "folder") {
+                    if (r.type === "fav_header") {
+                        const allFav = r.data.favView.allTracks;
+                        if (a.id === "replace") Library.replacePlaylistWithTracks(allFav, 0);
+                        else if (a.id === "append") Library.appendTracksToPlaylist(allFav);
+                    } else if (r.type === "folder" || r.type === "fav_folder") {
                         const f = r.data.folder;
                         const fullTracks = f.fullTracks || f.tracks;
                         if (a.id === "heart") Favorites.toggleMany(fullTracks);
@@ -461,6 +602,25 @@ const Sidebar = {
                 }
             }
 
+            if (r.type === "fav_header") {
+                Library.toggleFavoritesExpanded();
+                window.Repaint();
+                return true;
+            }
+            if (r.type === "fav_folder") {
+                const f = r.data.folder;
+                Library.replacePlaylistWithTracks(f.fullTracks || f.tracks, 0);
+                window.Repaint();
+                return true;
+            }
+            if (r.type === "fav_track") {
+                const allFav = r.data.favAll || [];
+                const playIdx = Math.max(0, allFav.findIndex(t => t.key === r.data.track.key));
+                if (allFav.length > 0) Library.replacePlaylistWithTracks(allFav, playIdx);
+                else Library.playSingleOrInPlaylist(r.data.track);
+                window.Repaint();
+                return true;
+            }
             if (r.type === "folder") {
                 Library.toggleFolderExpanded(r.data.folder.dir);
                 window.Repaint();
@@ -502,6 +662,89 @@ const Sidebar = {
         if (this.collapsed || !pointInRect(x, y, this.rect)) return false;
         for (const r of this.rows) {
             if (!pointInRect(x, y, r)) continue;
+            if (r.type === "fav_header") {
+                const allFav = r.data.favView.allTracks;
+                if (allFav.length === 0) return false;
+                ContextMenu.open(x, y, [
+                    {
+                        label: T("tipReplacePlay"),
+                        icon: "replace",
+                        onClick: () => { Library.replacePlaylistWithTracks(allFav, 0); window.Repaint(); }
+                    },
+                    {
+                        label: T("tipAppend"),
+                        icon: "plus",
+                        onClick: () => { Library.appendTracksToPlaylist(allFav); window.Repaint(); }
+                    }
+                ]);
+                return true;
+            }
+            if (r.type === "fav_folder") {
+                const f = r.data.folder;
+                const fullTracks = f.fullTracks || f.tracks;
+                ContextMenu.open(x, y, [
+                    {
+                        label: T("tipReplacePlay"),
+                        icon: "replace",
+                        onClick: () => { Library.replacePlaylistWithTracks(fullTracks, 0); window.Repaint(); }
+                    },
+                    {
+                        label: T("tipAppend"),
+                        icon: "plus",
+                        onClick: () => { Library.appendTracksToPlaylist(fullTracks); window.Repaint(); }
+                    },
+                    { separator: true },
+                    {
+                        label: T("tipUnfav"),
+                        icon: "heart",
+                        danger: true,
+                        onClick: () => { Favorites.toggleMany(fullTracks); window.Repaint(); }
+                    }
+                ]);
+                return true;
+            }
+            if (r.type === "fav_track") {
+                const tr = r.data.track;
+                const allFav = r.data.favAll || [];
+                ContextMenu.open(x, y, [
+                    {
+                        label: T("menuPlayNow"),
+                        icon: "play",
+                        onClick: () => {
+                            const playIdx = Math.max(0, allFav.findIndex(t => t.key === tr.key));
+                            if (allFav.length > 0) Library.replacePlaylistWithTracks(allFav, playIdx);
+                            else Library.playSingleOrInPlaylist(tr);
+                            window.Repaint();
+                        }
+                    },
+                    {
+                        label: T("tipAppend"),
+                        icon: "plus",
+                        onClick: () => { Library.appendTracksToPlaylist([tr]); window.Repaint(); }
+                    },
+                    {
+                        label: T("menuMoreNative"),
+                        icon: "more",
+                        onClick: () => {
+                            const handles = fb.CreateHandleList(tr.handle);
+                            const menu = window.CreatePopupMenu();
+                            const ctx = fb.CreateContextMenuManager();
+                            ctx.InitContext(handles);
+                            ctx.BuildMenu(menu, 1);
+                            const idx = menu.TrackPopupMenu(x, y);
+                            if (idx > 0) ctx.ExecuteByID(idx - 1);
+                        }
+                    },
+                    { separator: true },
+                    {
+                        label: T("tipUnfav"),
+                        icon: "heart",
+                        danger: true,
+                        onClick: () => { Favorites.toggle(tr.key); window.Repaint(); }
+                    }
+                ]);
+                return true;
+            }
             if (r.type === "folder") {
                 const f = r.data.folder;
                 const fullTracks = f.fullTracks || f.tracks;
