@@ -399,7 +399,8 @@ const ZoetropeView = {
         const closeX = x + w - wbW;
         const maxX = closeX - wbW;
         const minX = maxX - wbW;
-        const themeX = minX - wbW - S(6);
+        const gearX = minX - wbW - S(6);
+        const themeX = gearX - wbW;
 
         if (!this.maxArea || this.maxArea.x !== maxX || this.maxArea.y !== y ||
             this.maxArea.w !== wbW || this.maxArea.h !== wbH) {
@@ -412,6 +413,7 @@ const ZoetropeView = {
         }
 
         this.topButtons.push({ id: "theme", x: themeX, y: oy, w: wbW, h: wbH, tip: T("tipTheme") });
+        this.topButtons.push({ id: "settings", x: gearX, y: oy, w: wbW, h: wbH, tip: T("tipSettings") });
         this.topButtons.push({ id: "win_min", x: minX, y: oy, w: wbW, h: wbH, tip: T("tipMin") });
         this.topButtons.push({ id: "win_max", x: maxX, y: oy, w: wbW, h: wbH, tip: T("tipMax") });
         this.topButtons.push({ id: "win_close", x: closeX, y: oy, w: wbW, h: wbH, tip: T("tipClose") });
@@ -419,6 +421,8 @@ const ZoetropeView = {
         const isDark = Theme.mode === "dark";
         if (this.hoverBtnId === "theme") gr.FillSolidRect(themeX, oy, wbW, wbH, c.zoetropeArrowBg);
         Icons.drawSunMoon(gr, themeX + wbW / 2, oy + wbH / 2, Sf(8.6), isDark, this.hoverBtnId === "theme" ? c.accent : c.iconMain);
+        if (this.hoverBtnId === "settings") gr.FillSolidRect(gearX, oy, wbW, wbH, c.zoetropeArrowBg);
+        Icons.drawGear(gr, gearX + wbW / 2, oy + wbH / 2, Sf(7.6), this.hoverBtnId === "settings" ? c.accent : c.iconMain);
         if (this.hoverBtnId === "win_min") gr.FillSolidRect(minX, oy, wbW, wbH, c.zoetropeArrowBg);
         gr.DrawLine(minX + S(15), oy + wbH / 2, minX + wbW - S(15), oy + wbH / 2, Sf(1.5), c.iconMain);
         if (this.hoverBtnId === "win_max") gr.FillSolidRect(maxX, oy, wbW, wbH, c.zoetropeArrowBg);
@@ -454,6 +458,11 @@ const ZoetropeView = {
                 switch (b.id) {
                     case "close_overlay": this.close(); break;
                     case "theme": Theme.toggle(); break;
+                    case "settings":
+                        if (typeof openSettingsMenu === "function") {
+                            openSettingsMenu(b.x + b.w, b.y + b.h + S(6), { anchorRight: true });
+                        }
+                        return true;
                     case "win_min": try { fb.Window.Minimize(); } catch (e) {} break;
                     case "win_max":
                         try {

@@ -63,22 +63,28 @@
 ## 快速上手
 
 ### 1. 准备环境
-- **foobar2000 v2.x（x64 64 位）**
-- **[foo_uie_jsplitter](https://github.com/LUR-2022/JSplitter) `v4.4+`** *（强依赖：使用了 `fb.Window`、`utils.GetWaveformAsync`、`StackBlur`、`ReorderPlaylistItems` 与 IME 接口，不支持旧版 JSplitter、SMP 或 JSP3。）*
-- **[foo_ui_columns](https://yuo.be/columns-ui)** *（一键导入 `Zeotrope.fcl` 所需；Default UI 用户也可手动加载 `main.js`。）*
+先安装以下三项（`.fb2k-component` 文件可在 **Preferences → Components → Install...** 中安装）：
 
-### 2. 克隆到 `themes\Zeotrope` 目录
+| 组件 | 要求版本 | 说明 |
+| :--- | :--- | :--- |
+| **[foobar2000](https://www.foobar2000.org/download)** | `v2.x`（**x64**） | 不支持 32 位 / v1.x 旧版。 |
+| **[foo_uie_jsplitter](https://github.com/LUR-2022/JSplitter/releases)** | `v4.4+` | 强依赖 `fb.Window`、`utils.GetWaveformAsync`、`StackBlur`、`ReorderPlaylistItems` 与 IME 接口（不支持 SMP / JSP3）；缺少接口时会显示双语提示卡片而非红屏崩溃。 |
+| **[foo_ui_columns](https://yuo.be/columns-ui)** | 最新版（x64） | 一键导入 `Zeotrope.fcl` 所需；Default UI 用户也可手动加载 `main.js`。 |
+
+### 2. 安装到 `themes\Zeotrope` 目录
 `Zeotrope.fcl` 使用相对于 `profile` 的便携路径 `themes\Zeotrope\main.js`（不写死盘符）：
 
-- **便携版（Portable）**：`<foobar2000>\profile\themes\`
-- **标准安装版（Standard）**：`%APPDATA%\foobar2000-v2\themes\`
+- **方式 A — 一键安装脚本（ZIP 下载推荐）**：无论解压出来的文件夹叫什么（比如 `Zeotrope-foobar-theme-main`），直接双击 **`install.bat`**，会自动探测 `%APPDATA%\foobar2000-v2`（或手动输入便携版目录），复制为 `themes\Zeotrope\`，并检查 `foo_uie_jsplitter` 与 `foo_ui_columns` 是否已安装。
+- **方式 B — Git 克隆** 到 `<foobar2000>\profile\themes\`（便携版）或 `%APPDATA%\foobar2000-v2\themes\`（标准版）：
 
 ```powershell
 git clone https://github.com/meelo-shi/Zeotrope-foobar-theme.git Zeotrope
 ```
 
+- **方式 C — Release 压缩包**：仓库已配置 GitHub Actions，推送 `v*` 标签会自动打出顶层目录固定为 `Zeotrope/` 的 `Zeotrope.zip`。
+
 ### 3. 在 foobar2000 中启用
-- **Columns UI**：`Ctrl + P` → **Display → Columns UI → Main** → **Import...** → 选择 **`Zeotrope.fcl`**。*（若本地为旧版导出的 `.fcl`，必要时手动核对一次 `Script source → File` 指向 `themes\Zeotrope\main.js`。）*
+- **Columns UI**：`Ctrl + P` → **Display → Columns UI → Main** → **Import...** → 选择 **`Zeotrope.fcl`**。
 - **Default UI**：开启 **View → Layout → Enable layout editing mode** → 右键主区域 → **Replace UI Element → JSplitter** → 关闭编辑模式 → 右键面板 → **Configure...** → **Script source → File** → 选择 `main.js`。
 
 ## 快捷键与操作
@@ -98,7 +104,9 @@ git clone https://github.com/meelo-shi/Zeotrope-foobar-theme.git Zeotrope
 ```text
 .
 ├── Zeotrope.fcl    # 便携式 Columns UI 布局预设（无边框 + 隐藏原生工具/状态栏）
-├── main.js         # 入口文件、无边框窗口、设置菜单与事件分发
+├── install.bat     # 双击启动 install.ps1 的一键安装入口
+├── install.ps1     # 自动安装到 themes\Zeotrope 并检测依赖组件
+├── main.js         # 入口文件、环境自检、无边框窗口、设置菜单与事件分发
 ├── theme.js        # 明暗配色、中英双语 i18n、HiDPI 缩放引擎与矢量图标
 ├── library.js      # 收藏夹、多分辨率 ArtCache（含 StackBlur）、歌词引擎与目录曲库
 ├── waveform.js     # 异步波形解码与 5 种进度条风格（默认两态融合）

@@ -87,6 +87,9 @@ const THEMES = {
         iconMuted: RGB(138, 134, 128),
         shadow: RGBA(0, 0, 0, 28),
         shadowStrong: RGBA(0, 0, 0, 56),
+        menuBg: RGB(255, 255, 255),
+        menuBorder: RGB(223, 221, 214),
+        menuSwitchOff: RGB(214, 210, 203),
         zoetropeBg: RGB(244, 242, 238),
         zoetropeScrim: RGBA(244, 242, 238, 206),
         zoetropeGap: RGB(228, 224, 218),
@@ -133,6 +136,9 @@ const THEMES = {
         iconMuted: RGB(130, 136, 148),
         shadow: RGBA(0, 0, 0, 96),
         shadowStrong: RGBA(0, 0, 0, 140),
+        menuBg: RGB(28, 31, 37),
+        menuBorder: RGB(50, 54, 64),
+        menuSwitchOff: RGB(66, 71, 82),
         zoetropeBg: RGB(12, 13, 16),
         zoetropeScrim: RGBA(12, 13, 16, 198),
         zoetropeGap: RGB(6, 7, 9),
@@ -149,7 +155,7 @@ const THEMES = {
 
 const I18N = {
     en: {
-        emptyLibrary: "Click ⚙ below to add music",
+        emptyLibrary: "Click ⚙ at top-right to add music",
         emptyPlaylist: "Playlist is empty",
         searchPlaceholder: "Search...",
         tracksCount: "tracks",
@@ -163,6 +169,12 @@ const I18N = {
         menuFavoritesToPlaylist: "Play Favorites",
         menuToDark: "Dark Mode",
         menuToLight: "Light Mode",
+        menuDarkMode: "Dark Mode",
+        menuNativeBars: "Native UI Bars",
+        barToolbars: "Toolbars",
+        barMainMenu: "Menu Bar",
+        barStatusBar: "Status Bar",
+        barStatusPane: "Status Pane",
         menuSeekbar: "Seekbar Style",
         seekMorph: "Thin Line + Hover Waveform",
         seekSoundCloud: "SoundCloud Bars",
@@ -212,7 +224,7 @@ const I18N = {
         tipCloseDetails: "Back to playlist (Esc)"
     },
     zh: {
-        emptyLibrary: "点击左下角 ⚙ 导入音乐",
+        emptyLibrary: "点击右上角 ⚙ 导入音乐",
         emptyPlaylist: "播放列表为空",
         searchPlaceholder: "搜索...",
         tracksCount: "首",
@@ -226,6 +238,12 @@ const I18N = {
         menuFavoritesToPlaylist: "播放我收藏的歌曲",
         menuToDark: "深色模式",
         menuToLight: "浅色模式",
+        menuDarkMode: "深色模式",
+        menuNativeBars: "原生界面栏",
+        barToolbars: "工具栏",
+        barMainMenu: "菜单栏",
+        barStatusBar: "状态栏",
+        barStatusPane: "状态面板",
         menuSeekbar: "进度条风格",
         seekMorph: "细线 + 悬停展开声波",
         seekSoundCloud: "SoundCloud 柱状波形",
@@ -290,8 +308,8 @@ const Theme = {
     fonts: {},
 
     init() {
-        const saved = window.GetProperty("Zeotrope.ThemeMode", "dark");
-        this.setMode(saved === "light" ? "light" : "dark", false);
+        const saved = window.GetProperty("Zeotrope.ThemeMode", "light");
+        this.setMode(saved === "dark" ? "dark" : "light", false);
         const savedLang = window.GetProperty("Zeotrope.Lang", "zh");
         this.lang = (savedLang === "en") ? "en" : "zh";
         this.dpiScale = (typeof window.DPI === "number" && window.DPI > 0) ? (window.DPI / 96) : 1;
@@ -525,21 +543,28 @@ const Icons = {
     },
 
     drawGear(gr, cx, cy, r, col) {
+        // Classic 6-tooth mechanical cogwheel silhouette (clearly distinct from the Sun icon).
         gr.SetSmoothingMode(4);
-        const lw = Sf(1.6);
-        gr.DrawEllipse(cx - r * 0.42, cy - r * 0.42, r * 0.84, r * 0.84, lw, col);
-        gr.DrawEllipse(cx - r * 0.72, cy - r * 0.72, r * 1.44, r * 1.44, Sf(1.1), withAlpha(col, 140));
-        for (let i = 0; i < 8; i++) {
-            const a = (Math.PI * 2 * i) / 8;
-            gr.DrawLine(
-                cx + Math.cos(a) * r * 0.66,
-                cy + Math.sin(a) * r * 0.66,
-                cx + Math.cos(a) * r * 0.98,
-                cy + Math.sin(a) * r * 0.98,
-                Sf(2.2),
-                col
-            );
+        const lw = Sf(1.45);
+        const teeth = 6;
+        const step = (Math.PI * 2) / teeth;
+        const rOuter = r * 1.02;
+        const rInner = r * 0.72;
+        const pts = [];
+        for (let i = 0; i < teeth; i++) {
+            const base = i * step - Math.PI / 2;
+            const a0 = base - step * 0.25;
+            const a1 = base - step * 0.14;
+            const a2 = base + step * 0.14;
+            const a3 = base + step * 0.25;
+            pts.push(cx + Math.cos(a0) * rInner, cy + Math.sin(a0) * rInner);
+            pts.push(cx + Math.cos(a1) * rOuter, cy + Math.sin(a1) * rOuter);
+            pts.push(cx + Math.cos(a2) * rOuter, cy + Math.sin(a2) * rOuter);
+            pts.push(cx + Math.cos(a3) * rInner, cy + Math.sin(a3) * rInner);
         }
+        gr.DrawPolygon(col, lw, pts);
+        const boreR = r * 0.30;
+        gr.DrawEllipse(cx - boreR, cy - boreR, boreR * 2, boreR * 2, lw, col);
     },
 
     drawVolume(gr, cx, cy, r, col, muted) {
@@ -667,6 +692,167 @@ const Icons = {
         gr.DrawLine(cx - tw * 0.36, botY, cx + tw * 0.36, botY, lw, col);
         gr.DrawLine(cx - tw * 0.14, topY + r * 0.3, cx - tw * 0.12, botY - r * 0.22, Sf(1.1), col);
         gr.DrawLine(cx + tw * 0.14, topY + r * 0.3, cx + tw * 0.12, botY - r * 0.22, Sf(1.1), col);
+    },
+
+    drawFolderOutline(gr, cx, cy, r, col) {
+        gr.SetSmoothingMode(4);
+        const lw = Sf(1.4);
+        const w = r * 1.95;
+        const h = r * 1.38;
+        const x = cx - w / 2;
+        const y = cy - h / 2 + r * 0.08;
+        const tabW = w * 0.44;
+        const tabH = h * 0.22;
+        const pts = [
+            x, y - tabH,
+            x + tabW * 0.85, y - tabH,
+            x + tabW, y,
+            x + w, y,
+            x + w, y + h,
+            x, y + h
+        ];
+        gr.DrawPolygon(col, lw, pts);
+    },
+
+    drawMusicNote(gr, cx, cy, r, col) {
+        gr.SetSmoothingMode(4);
+        const lw = Sf(1.45);
+        const rx = r * 0.36;
+        const ry = r * 0.28;
+        const hx1 = cx - r * 0.46;
+        const hy1 = cy + r * 0.56;
+        const hx2 = cx + r * 0.48;
+        const hy2 = cy + r * 0.40;
+        gr.FillEllipse(hx1 - rx, hy1 - ry, rx * 2, ry * 2, col);
+        gr.FillEllipse(hx2 - rx, hy2 - ry, rx * 2, ry * 2, col);
+        gr.DrawLine(hx1 + rx * 0.78, hy1 - ry * 0.1, hx1 + rx * 0.78, cy - r * 0.66, lw, col);
+        gr.DrawLine(hx2 + rx * 0.78, hy2 - ry * 0.1, hx2 + rx * 0.78, cy - r * 0.82, lw, col);
+        gr.DrawLine(hx1 + rx * 0.78, cy - r * 0.66, hx2 + rx * 0.78, cy - r * 0.82, Sf(2.0), col);
+    },
+
+    drawList(gr, cx, cy, r, col) {
+        gr.SetSmoothingMode(4);
+        const lw = Sf(1.45);
+        const ys = [cy - r * 0.55, cy, cy + r * 0.55];
+        for (const yy of ys) {
+            gr.FillEllipse(cx - r * 0.85 - Sf(1), yy - Sf(1), Sf(2), Sf(2), col);
+            gr.DrawLine(cx - r * 0.42, yy, cx + r * 0.88, yy, lw, col);
+        }
+    },
+
+    drawWaveIcon(gr, cx, cy, r, col) {
+        gr.SetSmoothingMode(4);
+        const heights = [0.46, 1.0, 0.72, 1.18, 0.52];
+        const step = r * 0.44;
+        const bw = Math.max(Sf(1.5), r * 0.24);
+        for (let i = 0; i < heights.length; i++) {
+            const bx = cx + (i - 2) * step - bw / 2;
+            const bh = r * heights[i] * 1.12;
+            safeFillRoundRect(gr, bx, cy - bh / 2, bw, bh, bw / 2, bw / 2, col);
+        }
+    },
+
+    drawScale(gr, cx, cy, r, col) {
+        gr.SetSmoothingMode(4);
+        const lw = Sf(1.4);
+        const d = r * 0.78;
+        gr.DrawLine(cx - d, cy + d, cx + d, cy - d, lw, col);
+        // top-right arrow
+        gr.DrawLine(cx + d - r * 0.55, cy - d, cx + d, cy - d, lw, col);
+        gr.DrawLine(cx + d, cy - d, cx + d, cy - d + r * 0.55, lw, col);
+        // bottom-left arrow
+        gr.DrawLine(cx - d + r * 0.55, cy + d, cx - d, cy + d, lw, col);
+        gr.DrawLine(cx - d, cy + d, cx - d, cy + d - r * 0.55, lw, col);
+    },
+
+    drawGlobe(gr, cx, cy, r, col) {
+        gr.SetSmoothingMode(4);
+        const lw = Sf(1.3);
+        const grR = r * 0.86;
+        gr.DrawEllipse(cx - grR, cy - grR, grR * 2, grR * 2, lw, col);
+        gr.DrawEllipse(cx - grR * 0.44, cy - grR, grR * 0.88, grR * 2, lw, col);
+        gr.DrawLine(cx - grR, cy, cx + grR, cy, lw, col);
+    },
+
+    drawRefresh(gr, cx, cy, r, col) {
+        gr.SetSmoothingMode(4);
+        const lw = Sf(1.45);
+        const rad = r * 0.8;
+        const pts = [];
+        const steps = 16;
+        const startA = -Math.PI * 0.22;
+        const endA = Math.PI * 1.48;
+        for (let i = 0; i <= steps; i++) {
+            const a = startA + ((endA - startA) * i) / steps;
+            pts.push(cx + Math.cos(a) * rad);
+            pts.push(cy + Math.sin(a) * rad);
+        }
+        for (let i = 0; i < pts.length - 2; i += 2) {
+            gr.DrawLine(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], lw, col);
+        }
+        const ax = cx + Math.cos(startA) * rad;
+        const ay = cy + Math.sin(startA) * rad;
+        gr.DrawLine(ax, ay, ax - r * 0.44, ay + r * 0.04, lw, col);
+        gr.DrawLine(ax, ay, ax - r * 0.06, ay - r * 0.44, lw, col);
+    },
+
+    drawRestore(gr, cx, cy, r, col) {
+        gr.SetSmoothingMode(4);
+        const lw = Sf(1.45);
+        const rad = r * 0.78;
+        const steps = 14;
+        const startA = Math.PI * 1.15;
+        const endA = -Math.PI * 0.42;
+        let px = cx + Math.cos(startA) * rad;
+        let py = cy + Math.sin(startA) * rad;
+        for (let i = 1; i <= steps; i++) {
+            const a = startA + ((endA - startA) * i) / steps;
+            const nx = cx + Math.cos(a) * rad;
+            const ny = cy + Math.sin(a) * rad;
+            gr.DrawLine(px, py, nx, ny, lw, col);
+            px = nx; py = ny;
+        }
+        const ax = cx + Math.cos(startA) * rad;
+        const ay = cy + Math.sin(startA) * rad;
+        gr.DrawLine(ax, ay, ax + r * 0.42, ay - r * 0.08, lw, col);
+        gr.DrawLine(ax, ay, ax + r * 0.08, ay - r * 0.44, lw, col);
+    },
+
+    drawLayoutBars(gr, cx, cy, r, col) {
+        gr.SetSmoothingMode(4);
+        const lw = Sf(1.35);
+        const w = r * 1.82;
+        const h = r * 1.48;
+        const x = cx - w / 2;
+        const y = cy - h / 2;
+        gr.DrawRoundRect(x, y, w, h, Sf(2.2), Sf(2.2), lw, col);
+        gr.DrawLine(x, y + h * 0.34, x + w, y + h * 0.34, lw, col);
+        gr.DrawLine(x, y + h * 0.70, x + w, y + h * 0.70, lw, col);
+    },
+
+    drawSliders(gr, cx, cy, r, col) {
+        gr.SetSmoothingMode(4);
+        const lw = Sf(1.4);
+        const x1 = cx - r * 0.88;
+        const x2 = cx + r * 0.88;
+        const y1 = cy - r * 0.42;
+        const y2 = cy + r * 0.42;
+        const k1 = cx - r * 0.25;
+        const k2 = cx + r * 0.32;
+        const kr = Sf(2.2);
+        gr.DrawLine(x1, y1, k1 - kr, y1, lw, col);
+        gr.DrawLine(k1 + kr, y1, x2, y1, lw, col);
+        gr.DrawEllipse(k1 - kr, y1 - kr, kr * 2, kr * 2, lw, col);
+        gr.DrawLine(x1, y2, k2 - kr, y2, lw, col);
+        gr.DrawLine(k2 + kr, y2, x2, y2, lw, col);
+        gr.DrawEllipse(k2 - kr, y2 - kr, kr * 2, kr * 2, lw, col);
+    },
+
+    drawCheck(gr, cx, cy, r, col) {
+        gr.SetSmoothingMode(4);
+        const lw = Sf(1.75);
+        gr.DrawLine(cx - r * 0.72, cy + r * 0.05, cx - r * 0.16, cy + r * 0.62, lw, col);
+        gr.DrawLine(cx - r * 0.16, cy + r * 0.62, cx + r * 0.78, cy - r * 0.56, lw, col);
     },
 
     drawCoverPlaceholder(gr, x, y, w, h, radius) {

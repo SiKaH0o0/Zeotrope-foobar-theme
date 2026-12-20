@@ -63,22 +63,28 @@
 ## Quick Start
 
 ### 1. Prerequisites
-- **foobar2000 v2.x (x64)**
-- **[foo_uie_jsplitter](https://github.com/LUR-2022/JSplitter) `v4.4+`** *(Required: uses `fb.Window`, `utils.GetWaveformAsync`, `StackBlur`, `ReorderPlaylistItems`, and IME APIs; older JSplitter, Spider Monkey Panel, and JScript Panel 3 are not supported.)*
-- **[foo_ui_columns](https://yuo.be/columns-ui)** *(Required for 1-click `Zeotrope.fcl` import; Default UI users can load `main.js` manually.)*
+Install these three items first (drop `.fb2k-component` files into **Preferences → Components → Install...**):
 
-### 2. Clone into `themes\Zeotrope`
+| Component | Required Version | Notes |
+| :--- | :--- | :--- |
+| **[foobar2000](https://www.foobar2000.org/download)** | `v2.x` (**x64**) | 32-bit / v1.x builds are not supported. |
+| **[foo_uie_jsplitter](https://github.com/LUR-2022/JSplitter/releases)** | `v4.4+` | Uses `fb.Window`, `utils.GetWaveformAsync`, `StackBlur`, `ReorderPlaylistItems`, and IME APIs (SMP / JSP3 are not supported). Missing APIs show a friendly notice card instead of crashing. |
+| **[foo_ui_columns](https://yuo.be/columns-ui)** | Latest (x64) | Needed for 1-click `Zeotrope.fcl` import (Default UI users can load `main.js` manually). |
+
+### 2. Install into `themes\Zeotrope`
 `Zeotrope.fcl` references the profile-relative path `themes\Zeotrope\main.js` (no hardcoded drive letters):
 
-- **Portable install**: `<foobar2000>\profile\themes\`
-- **Standard install**: `%APPDATA%\foobar2000-v2\themes\`
+- **Option A — One-click script (recommended for ZIP downloads)**: Extract the ZIP anywhere (even if named `Zeotrope-foobar-theme-main`) and double-click **`install.bat`**. It detects `%APPDATA%\foobar2000-v2` (or asks for your portable foobar2000 path), copies files into `themes\Zeotrope\`, and checks whether `foo_uie_jsplitter` and `foo_ui_columns` are installed.
+- **Option B — Git clone** into `<foobar2000>\profile\themes\` (portable) or `%APPDATA%\foobar2000-v2\themes\` (standard):
 
 ```powershell
 git clone https://github.com/meelo-shi/Zeotrope-foobar-theme.git Zeotrope
 ```
 
+- **Option C — Release ZIP**: Tag pushes automatically build a `Zeotrope.zip` artifact via GitHub Actions with the top-level folder fixed to `Zeotrope/`.
+
 ### 3. Activate in foobar2000
-- **Columns UI**: `Ctrl + P` → **Display → Columns UI → Main** → **Import...** → select **`Zeotrope.fcl`**. *(Note: if the bundled `.fcl` is from an earlier build, re-run **Script source → File** pointing to `themes\Zeotrope\main.js` once if needed.)*
+- **Columns UI**: `Ctrl + P` → **Display → Columns UI → Main** → **Import...** → select **`Zeotrope.fcl`**.
 - **Default UI**: **View → Layout → Enable layout editing mode** → right-click main area → **Replace UI Element → JSplitter** → exit editing mode → right-click panel → **Configure...** → **Script source → File** → select `main.js`.
 
 ## Shortcuts
@@ -98,7 +104,9 @@ git clone https://github.com/meelo-shi/Zeotrope-foobar-theme.git Zeotrope
 ```text
 .
 ├── Zeotrope.fcl    # Portable Columns UI layout preset (frameless, native bars hidden)
-├── main.js         # Entry point, frameless window, settings menu, event router
+├── install.bat     # Double-click launcher for install.ps1
+├── install.ps1     # Auto-installs into themes\Zeotrope and checks required components
+├── main.js         # Entry point, compatibility check, frameless window, settings menu
 ├── theme.js        # Light/Dark palettes, EN/ZH i18n, HiDPI scaler, vector icons
 ├── library.js      # Favorites, ArtCache (+StackBlur), Lyrics loader, folder Library
 ├── waveform.js     # Async waveform decoder & 5 seekbar styles (default: morph)

@@ -26,6 +26,55 @@ include("ui_player.js");
 include("ui_zoetrope.js");
 include("ui_menu.js");
 
+// Compatibility self-check: show a readable notice instead of a red crash screen
+// when loaded in an older JSplitter, SMP, JSP3, or 32-bit foobar2000 host.
+const __ZEOTROPE_MISSING_APIS = [];
+if (typeof fb === "undefined" || !fb.Window) __ZEOTROPE_MISSING_APIS.push("fb.Window");
+if (typeof utils === "undefined" || typeof utils.GetWaveformAsync !== "function") __ZEOTROPE_MISSING_APIS.push("utils.GetWaveformAsync");
+if (typeof plman === "undefined" || typeof plman.ReorderPlaylistItems !== "function") __ZEOTROPE_MISSING_APIS.push("plman.ReorderPlaylistItems");
+if (typeof window === "undefined" || typeof window.SetImePosition !== "function") __ZEOTROPE_MISSING_APIS.push("window.SetImePosition");
+const __ZEOTROPE_ENV_OK = (__ZEOTROPE_MISSING_APIS.length === 0);
+
+let __compatTitleFont = null;
+let __compatBodyFont = null;
+function drawCompatNotice(gr) {
+    const w = window.Width || 0;
+    const h = window.Height || 0;
+    if (w <= 0 || h <= 0) return;
+    if (!__compatTitleFont) {
+        try {
+            const dpiScale = Math.max(1, (window.DPI || 96) / 96);
+            __compatTitleFont = gdi.Font("Segoe UI", Math.round(18 * dpiScale), 1);
+            __compatBodyFont = gdi.Font("Segoe UI", Math.round(12.5 * dpiScale), 0);
+        } catch (e) {}
+    }
+    gr.FillSolidRect(0, 0, w, h, 0xFFF7F6F3);
+    const pad = Math.min(48, Math.max(20, Math.floor(w * 0.06)));
+    const boxW = Math.min(620, Math.max(240, w - pad * 2));
+    const boxH = Math.min(260, Math.max(160, h - pad * 2));
+    const bx = Math.floor((w - boxW) / 2);
+    const by = Math.floor((h - boxH) / 2);
+    gr.FillSolidRect(bx, by, boxW, boxH, 0xFFFFFFFF);
+    gr.DrawRect(bx, by, boxW, boxH, 1, 0xFFE2DFD8);
+    gr.FillSolidRect(bx, by, 4, boxH, 0xFFE88A2E);
+    const tx = bx + 24;
+    const tw = Math.max(120, boxW - 44);
+    const missing = __ZEOTROPE_MISSING_APIS.join(", ");
+    const flags = 0x00000000 | 0x00000010 | 0x00000800; // DT_LEFT | DT_WORDBREAK | DT_NOPREFIX
+    if (__compatTitleFont) {
+        gr.GdiDrawText("Zeotrope — Incompatible host", __compatTitleFont, 0xFF1F1F1E, tx, by + 24, tw, 36, flags);
+    }
+    if (__compatBodyFont) {
+        const msg =
+            "Zeotrope requires foobar2000 v2.x (x64) + foo_uie_jsplitter v4.4+.\n" +
+            "当前运行环境缺少必要接口，请升级至 foobar2000 v2 (64 位) 与 JSplitter v4.4+。\n\n" +
+            "Missing APIs: " + missing + "\n" +
+            "Download: https://github.com/LUR-2022/JSplitter/releases\n" +
+            "Tip: Right-click this panel to open host settings.";
+        gr.GdiDrawText(msg, __compatBodyFont, 0xFF5A5650, tx, by + 68, tw, Math.max(80, boxH - 84), flags);
+    }
+}
+
 window.DlgCode = 0x0004 | 0x0080 | 0x0001; // DLGC_WANTALLKEYS | DLGC_WANTCHARS | DLGC_WANTARROWS
 
 const LAYOUT = {
@@ -69,135 +118,188 @@ function setTooltip(text) {
 }
 
 // Settings menu opened from the sidebar's bottom-left gear icon (or empty-area right-click)
-function openSettingsMenu(x, y) {
-    const menu = window.CreatePopupMenu();
-
-    menu.AppendMenuItem(0, 1, T("menuAddFolder"));
-    menu.AppendMenuItem(0, 2, T("menuAddFiles"));
-    menu.AppendMenuSeparator();
-
-    // Favorites shortcut & playlist switcher
+function openSettingsMenu(x, y, opts) {
     const favCount = Favorites.keys.size;
-    menu.AppendMenuItem(favCount > 0 ? 0 : 1, 3, `${T("menuFavoritesToPlaylist")} (${favCount})`);
-    menu.AppendMenuItem(0, 4, T("menuNewPlaylist"));
-
-    const plSub = window.CreatePopupMenu();
     const ap = plman.ActivePlaylist;
+    const playlistSub = [];
     for (let i = 0; i < plman.PlaylistCount; i++) {
         const pn = plman.GetPlaylistName(i) || `Playlist ${i + 1}`;
-        plSub.AppendMenuItem(i === ap ? 8 : 0, 500 + i, `${pn}  (${plman.PlaylistItemCount(i)})`);
+        const idx = i;
+        playlistSub.push({
+            label: pn,
+            checked: (i === ap),
+            badge: String(plman.PlaylistItemCount(i)),
+            badgePill: true,
+            onClick: () => {
+                plman.ActivePlaylist = idx;
+                PlaylistView.scrollY = 0;
+                window.Repaint();
+            }
+        });
     }
-    plSub.AppendTo(menu, 16, T("menuSwitchPlaylist"));
 
-    menu.AppendMenuSeparator();
-    menu.AppendMenuItem(0, 5, Theme.mode === "light" ? T("menuToDark") : T("menuToLight"));
+    const seekStyles = [
+        ["morph", T("seekMorph")],
+        ["soundcloud", T("seekSoundCloud")],
+        ["aimp", T("seekAimp")],
+        ["capsule", T("seekCapsule")],
+        ["thin", T("seekThin")]
+    ];
+    const seekSub = seekStyles.map(([key, label]) => ({
+        label,
+        checked: (WaveformBar.style === key),
+        onClick: () => WaveformBar.setStyle(key)
+    }));
 
-    const seekSub = window.CreatePopupMenu();
-    seekSub.AppendMenuItem(WaveformBar.style === "morph" ? 8 : 0, 200, T("seekMorph"));
-    seekSub.AppendMenuItem(WaveformBar.style === "soundcloud" ? 8 : 0, 201, T("seekSoundCloud"));
-    seekSub.AppendMenuItem(WaveformBar.style === "aimp" ? 8 : 0, 202, T("seekAimp"));
-    seekSub.AppendMenuItem(WaveformBar.style === "capsule" ? 8 : 0, 203, T("seekCapsule"));
-    seekSub.AppendMenuItem(WaveformBar.style === "thin" ? 8 : 0, 204, T("seekThin"));
-    seekSub.AppendTo(menu, 16, T("menuSeekbar"));
+    const zoomLevels = [
+        [0.85, T("zoomCompact")],
+        [1.0, T("zoomDefault")],
+        [1.15, T("zoomLarge")],
+        [1.3, T("zoomXL")]
+    ];
+    const zoomSub = zoomLevels.map(([val, label]) => ({
+        label,
+        checked: (Math.abs(Theme.userZoom - val) < 0.01),
+        onClick: () => { Theme.setUserZoom(val); window.Repaint(); }
+    }));
 
-    const zoomSub = window.CreatePopupMenu();
-    zoomSub.AppendMenuItem(Theme.userZoom === 0.85 ? 8 : 0, 101, T("zoomCompact"));
-    zoomSub.AppendMenuItem(Theme.userZoom === 1.0 ? 8 : 0, 102, T("zoomDefault"));
-    zoomSub.AppendMenuItem(Theme.userZoom === 1.15 ? 8 : 0, 103, T("zoomLarge"));
-    zoomSub.AppendMenuItem(Theme.userZoom === 1.3 ? 8 : 0, 104, T("zoomXL"));
-    zoomSub.AppendTo(menu, 16, T("menuZoom"));
-
-    const langSub = window.CreatePopupMenu();
-    langSub.AppendMenuItem(Theme.lang === "zh" ? 8 : 0, 302, "简体中文");
-    langSub.AppendMenuItem(Theme.lang === "en" ? 8 : 0, 301, "English");
-    langSub.AppendTo(menu, 16, T("menuLang"));
-
-    menu.AppendMenuItem(0, 6, T("menuRefresh"));
-    if (Library.hiddenKeys.size > 0) {
-        menu.AppendMenuItem(0, 14, `${T("menuRestoreHidden")} (${Library.hiddenKeys.size})`);
-    }
-    menu.AppendMenuSeparator();
+    const langSub = [
+        {
+            label: "简体中文",
+            checked: (Theme.lang === "zh"),
+            onClick: () => { Theme.setLang("zh"); PlayerBar.updateNowPlaying(); window.Repaint(); }
+        },
+        {
+            label: "English",
+            checked: (Theme.lang === "en"),
+            onClick: () => { Theme.setLang("en"); PlayerBar.updateNowPlaying(); window.Repaint(); }
+        }
+    ];
 
     const isDui = (window.InstanceType === 1);
-    if (isDui) {
-        menu.AppendMenuItem(0, 11, T("menuToggleMainMenu"));
-        menu.AppendMenuItem(0, 12, T("menuToggleStatusBar"));
-    } else {
-        menu.AppendMenuItem(0, 8, T("menuToggleToolbars"));
-        menu.AppendMenuItem(0, 9, T("menuToggleStatusBar"));
-        menu.AppendMenuItem(0, 10, T("menuToggleStatusPane"));
-    }
-    menu.AppendMenuItem(0, 7, T("menuPrefs"));
-    menu.AppendMenuItem(0, 13, T("menuReload"));
+    const barsSub = isDui ? [
+        {
+            label: T("barMainMenu"),
+            onClick: () => { try { if (fb.Window) fb.Window.MainMenuHidden = !fb.Window.MainMenuHidden; } catch (e) {} }
+        },
+        {
+            label: T("barStatusBar"),
+            onClick: () => { try { if (fb.Window) fb.Window.StatusBarHidden = !fb.Window.StatusBarHidden; } catch (e) {} }
+        }
+    ] : [
+        { label: T("barToolbars"), onClick: () => fb.RunMainMenuCommand("View/Show toolbars") },
+        { label: T("barStatusBar"), onClick: () => fb.RunMainMenuCommand("View/Show status bar") },
+        { label: T("barStatusPane"), onClick: () => fb.RunMainMenuCommand("View/Show status pane") }
+    ];
 
-    const idx = menu.TrackPopupMenu(x, y);
-    if (idx >= 500 && idx < 500 + plman.PlaylistCount) {
-        plman.ActivePlaylist = idx - 500;
-        PlaylistView.scrollY = 0;
-        window.Repaint();
-        return;
-    }
-    switch (idx) {
-        case 1: fb.RunMainMenuCommand("File/Add folder..."); break;
-        case 2: fb.RunMainMenuCommand("File/Add files..."); break;
-        case 3: {
-            const favTracks = Library.allTracks.filter(t => Favorites.has(t.key));
-            if (favTracks.length > 0) Library.replacePlaylistWithTracks(favTracks, 0);
-            break;
+    const isDark = (Theme.mode === "dark");
+    const items = [
+        { label: T("menuAddFolder"), icon: "folder", onClick: () => fb.RunMainMenuCommand("File/Add folder...") },
+        { label: T("menuAddFiles"), icon: "music", onClick: () => fb.RunMainMenuCommand("File/Add files...") },
+        { separator: true },
+        {
+            label: T("menuFavoritesToPlaylist"),
+            icon: favCount > 0 ? "heart_filled" : "heart",
+            badge: String(favCount),
+            badgePill: true,
+            disabled: favCount === 0,
+            onClick: () => {
+                const favTracks = Library.allTracks.filter(t => Favorites.has(t.key));
+                if (favTracks.length > 0) Library.replacePlaylistWithTracks(favTracks, 0);
+            }
+        },
+        {
+            label: T("menuNewPlaylist"),
+            icon: "plus",
+            onClick: () => {
+                const np = plman.CreatePlaylist(plman.PlaylistCount, `Playlist ${plman.PlaylistCount + 1}`);
+                if (np >= 0) plman.ActivePlaylist = np;
+            }
+        },
+        {
+            label: T("menuSwitchPlaylist"),
+            icon: "list",
+            submenu: playlistSub
+        },
+        { separator: true },
+        {
+            label: T("menuDarkMode"),
+            icon: isDark ? "sun" : "moon",
+            toggle: isDark,
+            keepOpen: true,
+            onClick: (item) => {
+                Theme.toggle();
+                const nowDark = (Theme.mode === "dark");
+                item.toggle = nowDark;
+                item.icon = nowDark ? "sun" : "moon";
+                window.Repaint();
+            }
+        },
+        { label: T("menuSeekbar"), icon: "wave", submenu: seekSub },
+        { label: T("menuZoom"), icon: "scale", badge: `${Math.round(Theme.userZoom * 100)}%`, submenu: zoomSub },
+        { label: T("menuLang"), icon: "globe", badge: Theme.lang === "zh" ? "中文" : "EN", submenu: langSub },
+        {
+            label: T("menuRefresh"),
+            icon: "refresh",
+            onClick: () => {
+                ArtCache.clear();
+                Lyrics.clear();
+                Library.rebuild(true);
+                PlaylistView.rebuild();
+                ZoetropeView.syncTrack(fb.GetNowPlaying(), true);
+                window.Repaint();
+            }
         }
-        case 4: {
-            const np = plman.CreatePlaylist(plman.PlaylistCount, `Playlist ${plman.PlaylistCount + 1}`);
-            if (np >= 0) plman.ActivePlaylist = np;
-            break;
-        }
-        case 5: Theme.toggle(); window.Repaint(); break;
-        case 6:
-            ArtCache.clear();
-            Lyrics.clear();
-            Library.rebuild(true);
-            PlaylistView.rebuild();
-            ZoetropeView.syncTrack(fb.GetNowPlaying(), true);
-            window.Repaint();
-            break;
-        case 7: fb.RunMainMenuCommand("File/Preferences"); break;
-        case 8: fb.RunMainMenuCommand("View/Show toolbars"); break;
-        case 9: fb.RunMainMenuCommand("View/Show status bar"); break;
-        case 10: fb.RunMainMenuCommand("View/Show status pane"); break;
-        case 11: try { if (fb.Window) fb.Window.MainMenuHidden = !fb.Window.MainMenuHidden; } catch (e) {} break;
-        case 12: try { if (fb.Window) fb.Window.StatusBarHidden = !fb.Window.StatusBarHidden; } catch (e) {} break;
-        case 13: window.Reload(); break;
-        case 14: Library.restoreHidden(); PlaylistView.rebuild(); window.Repaint(); break;
-        case 101: Theme.setUserZoom(0.85); window.Repaint(); break;
-        case 102: Theme.setUserZoom(1.0); window.Repaint(); break;
-        case 103: Theme.setUserZoom(1.15); window.Repaint(); break;
-        case 104: Theme.setUserZoom(1.3); window.Repaint(); break;
-        case 200: WaveformBar.setStyle("morph"); break;
-        case 201: WaveformBar.setStyle("soundcloud"); break;
-        case 202: WaveformBar.setStyle("aimp"); break;
-        case 203: WaveformBar.setStyle("capsule"); break;
-        case 204: WaveformBar.setStyle("thin"); break;
-        case 301: Theme.setLang("en"); PlayerBar.updateNowPlaying(); window.Repaint(); break;
-        case 302: Theme.setLang("zh"); PlayerBar.updateNowPlaying(); window.Repaint(); break;
+    ];
+
+    if (Library.hiddenKeys.size > 0) {
+        items.push({
+            label: T("menuRestoreHidden"),
+            icon: "restore",
+            badge: String(Library.hiddenKeys.size),
+            badgePill: true,
+            onClick: () => {
+                Library.restoreHidden();
+                PlaylistView.rebuild();
+                window.Repaint();
+            }
+        });
     }
+
+    items.push(
+        { separator: true },
+        { label: T("menuNativeBars"), icon: "layout", submenu: barsSub },
+        { label: T("menuPrefs"), icon: "sliders", onClick: () => fb.RunMainMenuCommand("File/Preferences") },
+        { label: T("menuReload"), icon: "restore", onClick: () => window.Reload() }
+    );
+
+    const menuOpts = Object.assign({ minW: 244 }, opts || {});
+    ContextMenu.open(x, y, items, menuOpts);
 }
 
 // Initialize modules
-Theme.init();
-Favorites.init();
-Library.initHidden();
-updateWindowSizeLimits();
-WaveformBar.init();
-Sidebar.init();
-Library.rebuild();
-PlaylistView.rebuild();
-PlayerBar.updateNowPlaying();
-ZoetropeView.syncTrack(fb.GetNowPlaying(), true);
+if (__ZEOTROPE_ENV_OK) {
+    Theme.init();
+    Favorites.init();
+    Library.initHidden();
+    updateWindowSizeLimits();
+    WaveformBar.init();
+    Sidebar.init();
+    Library.rebuild();
+    PlaylistView.rebuild();
+    PlayerBar.updateNowPlaying();
+    ZoetropeView.syncTrack(fb.GetNowPlaying(), true);
+}
 
 // ---------------------------------------------------------------------------
 // Painting
 // ---------------------------------------------------------------------------
 
 function on_paint(gr) {
+    if (!__ZEOTROPE_ENV_OK) {
+        drawCompatNotice(gr);
+        return;
+    }
     const w = window.Width;
     const h = window.Height;
     if (w <= 0 || h <= 0) return;
@@ -239,6 +341,7 @@ let lastMouseX = 0;
 let lastMouseY = 0;
 
 function on_mouse_lbtn_down(x, y, mask) {
+    if (!__ZEOTROPE_ENV_OK) return;
     if (ContextMenu.active) {
         ContextMenu.onMouseDown(x, y);
         return;
@@ -254,8 +357,41 @@ function on_mouse_lbtn_down(x, y, mask) {
 }
 
 function on_mouse_lbtn_dblclk(x, y, mask) {
+    if (!__ZEOTROPE_ENV_OK) return;
+    // Windows turns rapid second clicks (<~500ms) into dblclk instead of lbtn_down.
+    // Route active menus and icon/toggle buttons straight through onMouseDown so
+    // closing Settings, collapsing/expanding the sidebar, and toggling controls feel instant.
+    if (ContextMenu.active) {
+        ContextMenu.onMouseDown(x, y);
+        return;
+    }
+    if (PlayerBar.buttons.some(b => pointInRect(x, y, b)) ||
+        (PlayerBar.coverInfoRect && pointInRect(x, y, PlayerBar.coverInfoRect))) {
+        PlayerBar.onMouseDown(x, y);
+        return;
+    }
     if (ZoetropeView.isOpen()) {
+        const hitZoeBtn = ZoetropeView.topButtons.some(b => pointInRect(x, y, b)) ||
+            (ZoetropeView.prevArrowRect && pointInRect(x, y, ZoetropeView.prevArrowRect)) ||
+            (ZoetropeView.nextArrowRect && pointInRect(x, y, ZoetropeView.nextArrowRect));
+        if (hitZoeBtn) {
+            ZoetropeView.onMouseDown(x, y);
+            return;
+        }
         ZoetropeView.onDoubleClick(x, y);
+        return;
+    }
+    if (!Sidebar.collapsed && (
+        (Sidebar.collapseBtnRect && pointInRect(x, y, Sidebar.collapseBtnRect)) ||
+        (Sidebar.settingsBtnRect && pointInRect(x, y, Sidebar.settingsBtnRect)) ||
+        (Sidebar.searchBtnRect && pointInRect(x, y, Sidebar.searchBtnRect)) ||
+        (Sidebar.searchClearRect && pointInRect(x, y, Sidebar.searchClearRect))
+    )) {
+        Sidebar.onMouseDown(x, y);
+        return;
+    }
+    if (PlaylistView.topButtons.some(b => pointInRect(x, y, b))) {
+        PlaylistView.onMouseDown(x, y);
         return;
     }
     if (Sidebar.onDoubleClick(x, y)) return;
@@ -263,6 +399,7 @@ function on_mouse_lbtn_dblclk(x, y, mask) {
 }
 
 function on_mouse_rbtn_up(x, y, mask) {
+    if (!__ZEOTROPE_ENV_OK) return false;
     // Preserve Shift + right-click for JSplitter native configuration menu.
     if (utils.IsKeyPressed(0x10)) return false;
     if (ContextMenu.active) ContextMenu.close();
@@ -275,6 +412,7 @@ function on_mouse_rbtn_up(x, y, mask) {
 }
 
 function on_mouse_move(x, y, mask) {
+    if (!__ZEOTROPE_ENV_OK) return;
     lastMouseX = x;
     lastMouseY = y;
     gTooltipUpdated = false;
@@ -307,6 +445,7 @@ function on_mouse_move(x, y, mask) {
 }
 
 function on_mouse_lbtn_up(x, y, mask) {
+    if (!__ZEOTROPE_ENV_OK) return;
     const c1 = WaveformBar.onMouseUp(x, y);
     const c2 = PlayerBar.onMouseUp();
     const c3 = Sidebar.onMouseUp();
@@ -315,6 +454,7 @@ function on_mouse_lbtn_up(x, y, mask) {
 }
 
 function on_mouse_leave() {
+    if (!__ZEOTROPE_ENV_OK) return;
     setTooltip("");
     ContextMenu.hoverIdx = -1;
     WaveformBar.onMouseLeave();
@@ -334,6 +474,7 @@ function on_mouse_leave() {
 }
 
 function on_mouse_wheel(step) {
+    if (!__ZEOTROPE_ENV_OK) return;
     if (PlayerBar.onWheel(lastMouseX, lastMouseY, step)) {
         window.Repaint();
         return;
@@ -353,6 +494,7 @@ function on_mouse_wheel(step) {
 }
 
 function on_key_down(vkey) {
+    if (!__ZEOTROPE_ENV_OK) return;
     if (ContextMenu.active) {
         ContextMenu.onKeyDown(vkey);
         return;
@@ -376,10 +518,12 @@ function on_key_down(vkey) {
 }
 
 function on_char(code) {
+    if (!__ZEOTROPE_ENV_OK) return;
     Sidebar.onChar(code);
 }
 
 function on_ime_start() {
+    if (!__ZEOTROPE_ENV_OK) return;
     if (!Sidebar.searchOpen) return;
     Sidebar.imeActive = true;
     Sidebar.imeText = "";
@@ -388,6 +532,7 @@ function on_ime_start() {
 }
 
 function on_ime_update(text, cursor) {
+    if (!__ZEOTROPE_ENV_OK) return;
     if (!Sidebar.searchOpen) return;
     Sidebar.imeActive = true;
     Sidebar.imeText = text || "";
@@ -396,6 +541,7 @@ function on_ime_update(text, cursor) {
 }
 
 function on_ime_end() {
+    if (!__ZEOTROPE_ENV_OK) return;
     Sidebar.imeActive = false;
     Sidebar.imeText = "";
     Sidebar.imeCursor = 0;
@@ -403,6 +549,7 @@ function on_ime_end() {
 }
 
 function on_focus(isFocused) {
+    if (!__ZEOTROPE_ENV_OK) return;
     if (!isFocused) {
         if (ContextMenu.active) ContextMenu.close();
         if (Sidebar.searchOpen && !Sidebar.searchText) Sidebar.closeSearch(false);
@@ -414,26 +561,31 @@ function on_focus(isFocused) {
 // ---------------------------------------------------------------------------
 
 function on_get_album_art_done(handle, art_id, image, image_path) {
+    if (!__ZEOTROPE_ENV_OK) return;
     if (ArtCache.onDone(handle, art_id, image)) {
         window.Repaint();
     }
 }
 
 function on_playback_new_track(handle) {
+    if (!__ZEOTROPE_ENV_OK) return;
     PlayerBar.updateNowPlaying();
     ZoetropeView.syncTrack(handle, false);
     window.Repaint();
 }
 
 function on_playback_starting(cmd, is_paused) {
+    if (!__ZEOTROPE_ENV_OK) return;
     window.Repaint();
 }
 
 function on_playback_pause(state) {
+    if (!__ZEOTROPE_ENV_OK) return;
     window.Repaint();
 }
 
 function on_playback_stop(reason) {
+    if (!__ZEOTROPE_ENV_OK) return;
     if (reason !== 2) {
         PlayerBar.updateNowPlaying();
         ZoetropeView.syncTrack(null, true);
@@ -443,21 +595,25 @@ function on_playback_stop(reason) {
 }
 
 function on_playback_time(time) {
+    if (!__ZEOTROPE_ENV_OK) return;
     WaveformBar.repaintOverlay();
     ZoetropeView.onPlaybackTime();
 }
 
 function on_playback_seek(time) {
+    if (!__ZEOTROPE_ENV_OK) return;
     WaveformBar.repaintOverlay();
     ZoetropeView.lastActiveLyric = -1;
     ZoetropeView.onPlaybackTime();
 }
 
 function on_volume_change(val) {
+    if (!__ZEOTROPE_ENV_OK) return;
     window.RepaintRect(PlayerBar.rect.x, PlayerBar.rect.y, PlayerBar.rect.w, PlayerBar.rect.h);
 }
 
 function on_playback_order_changed(new_order_index) {
+    if (!__ZEOTROPE_ENV_OK) return;
     window.RepaintRect(PlayerBar.rect.x, PlayerBar.rect.y, PlayerBar.rect.w, PlayerBar.rect.h);
 }
 
@@ -487,26 +643,30 @@ function schedulePlaylistRebuild() {
     }, 80);
 }
 
-function on_library_items_added(handle_list) { scheduleLibraryRebuild(); }
-function on_library_items_removed(handle_list) { scheduleLibraryRebuild(); }
-function on_library_items_changed(handle_list) { scheduleLibraryRebuild(); }
+function on_library_items_added(handle_list) { if (!__ZEOTROPE_ENV_OK) return; scheduleLibraryRebuild(); }
+function on_library_items_removed(handle_list) { if (!__ZEOTROPE_ENV_OK) return; scheduleLibraryRebuild(); }
+function on_library_items_changed(handle_list) { if (!__ZEOTROPE_ENV_OK) return; scheduleLibraryRebuild(); }
 
 function on_playlist_switch() {
+    if (!__ZEOTROPE_ENV_OK) return;
     PlaylistView.rebuild();
     PlaylistView.scrollY = 0;
     window.Repaint();
 }
 
 function on_playlists_changed() {
+    if (!__ZEOTROPE_ENV_OK) return;
     schedulePlaylistRebuild();
 }
 
 function on_playlist_items_added(playlistIndex) {
+    if (!__ZEOTROPE_ENV_OK) return;
     if (playlistIndex === plman.ActivePlaylist) schedulePlaylistRebuild();
     else if (Library.usingPlaylistFallback) scheduleLibraryRebuild();
 }
 
 function on_playlist_items_removed(playlistIndex, new_count) {
+    if (!__ZEOTROPE_ENV_OK) return;
     if (playlistIndex === plman.ActivePlaylist) {
         PlaylistView.cancelDrag();
         schedulePlaylistRebuild();
@@ -516,6 +676,7 @@ function on_playlist_items_removed(playlistIndex, new_count) {
 }
 
 function on_playlist_items_reordered(playlistIndex) {
+    if (!__ZEOTROPE_ENV_OK) return;
     if (playlistIndex === plman.ActivePlaylist) schedulePlaylistRebuild();
 }
 
@@ -530,6 +691,7 @@ function handleListContainsKey(handleList, key) {
 }
 
 function on_metadb_changed(handle_list, fromhook) {
+    if (!__ZEOTROPE_ENV_OK) return;
     const npKey = PlayerBar.nowPlaying.key;
     const affectsNowPlaying = !!(npKey && handleList && handleListContainsKey(handle_list, npKey));
     if (affectsNowPlaying) {
@@ -553,6 +715,7 @@ function on_metadb_changed(handle_list, fromhook) {
 }
 
 function on_playback_edited(handle) {
+    if (!__ZEOTROPE_ENV_OK) return;
     PlayerBar.updateNowPlaying();
     ZoetropeView.updateCurrentMeta(handle);
     window.RepaintRect(PlayerBar.rect.x, PlayerBar.rect.y, PlayerBar.rect.w, PlayerBar.rect.h);
@@ -560,6 +723,7 @@ function on_playback_edited(handle) {
 }
 
 function on_script_unload() {
+    if (!__ZEOTROPE_ENV_OK) return;
     if (libraryRebuildTimer) { clearTimeout(libraryRebuildTimer); libraryRebuildTimer = 0; }
     if (playlistRebuildTimer) { clearTimeout(playlistRebuildTimer); playlistRebuildTimer = 0; }
     PlaylistView.stopAutoScroll();

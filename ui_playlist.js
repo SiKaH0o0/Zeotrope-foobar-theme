@@ -129,7 +129,8 @@ const PlaylistView = {
         const closeX = x + w - wbW;
         const maxX = closeX - wbW;
         const minX = maxX - wbW;
-        const themeX = minX - wbW - S(6);
+        const gearX = minX - wbW - S(6);
+        const themeX = gearX - wbW;
 
         // Register Win11 Snap Layouts maximize button area
         if (!this.maxArea || this.maxArea.x !== maxX || this.maxArea.y !== y ||
@@ -143,6 +144,7 @@ const PlaylistView = {
         }
 
         buttons.push({ id: "theme", x: themeX, y, w: wbW, h: wbH, tip: T("tipTheme") });
+        buttons.push({ id: "settings", x: gearX, y, w: wbW, h: wbH, tip: T("tipSettings") });
         buttons.push({ id: "win_min", x: minX, y, w: wbW, h: wbH, tip: T("tipMin") });
         buttons.push({ id: "win_max", x: maxX, y, w: wbW, h: wbH, tip: T("tipMax") });
         buttons.push({ id: "win_close", x: closeX, y, w: wbW, h: wbH, tip: T("tipClose") });
@@ -152,6 +154,10 @@ const PlaylistView = {
         const themeBg = themeHover ? c.bgHover : (bgColor !== undefined ? bgColor : c.bg);
         if (themeHover) gr.FillSolidRect(themeX, y, wbW, wbH, c.bgHover);
         Icons.drawSunMoon(gr, themeX + wbW / 2, y + wbH / 2, Sf(8.6), isDark, themeHover ? c.accent : c.iconMuted, themeBg);
+
+        const gearHover = this.hoverTopId === "settings";
+        if (gearHover) gr.FillSolidRect(gearX, y, wbW, wbH, c.bgHover);
+        Icons.drawGear(gr, gearX + wbW / 2, y + wbH / 2, Sf(7.6), gearHover ? c.accent : c.iconMuted);
 
         gr.DrawLine(minX - S(3), y + S(9), minX - S(3), y + wbH - S(9), 1, withAlpha(c.divider, 180));
 
@@ -376,6 +382,11 @@ const PlaylistView = {
                 switch (b.id) {
                     case "expand": Sidebar.setCollapsed(false); break;
                     case "theme": Theme.toggle(); break;
+                    case "settings":
+                        if (typeof openSettingsMenu === "function") {
+                            openSettingsMenu(b.x + b.w, b.y + b.h + S(6), { anchorRight: true });
+                        }
+                        return true;
                     case "win_min": try { fb.Window.Minimize(); } catch (e) {} break;
                     case "win_max":
                         try {

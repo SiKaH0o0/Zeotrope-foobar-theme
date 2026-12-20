@@ -219,21 +219,9 @@ const Sidebar = {
             Icons.drawSearch(gr, sx + iconBtn / 2, topBtnY + iconBtn / 2, Sf(6.2), this.hoverTopBtn === "search" ? c.text : c.iconMuted);
         }
 
-        // --- BOTTOM BAR: Gear Settings icon at bottom-left ---
-        const footH = S(42);
-        const footY = y + h - footH;
-        const gx = x + S(10);
-        const gy = footY + Math.floor((footH - iconBtn) / 2);
-        this.settingsBtnRect = { x: gx, y: gy, w: iconBtn, h: iconBtn };
-        if (this.hoverSettings) {
-            gr.SetSmoothingMode(4);
-            gr.FillRoundRect(gx, gy, iconBtn, iconBtn, S(6), S(6), c.bgHover);
-        }
-        Icons.drawGear(gr, gx + iconBtn / 2, gy + iconBtn / 2, Sf(7.2), this.hoverSettings ? c.accent : c.iconMuted);
-
         // --- LIBRARY LIST: Folders (A-Z) on top, Singles below ---
         const listTop = y + topH;
-        const listH = Math.max(0, footY - listTop);
+        const listH = Math.max(0, h - topH);
         const flat = [];
 
         for (const folder of Library.filteredFolders) {
@@ -256,7 +244,7 @@ const Sidebar = {
             return;
         }
 
-        let totalH = S(8);
+        let totalH = S(12);
         for (const r of flat) totalH += r.h;
         this.maxScroll = Math.max(0, totalH - listH);
         this.scrollY = Math.max(0, Math.min(this.scrollY, this.maxScroll));
@@ -449,13 +437,6 @@ const Sidebar = {
 
         if (this.searchInputRect && pointInRect(x, y, this.searchInputRect)) {
             this.startCaret();
-            return true;
-        }
-
-        if (this.settingsBtnRect && pointInRect(x, y, this.settingsBtnRect)) {
-            if (typeof openSettingsMenu === "function") {
-                openSettingsMenu(this.settingsBtnRect.x, this.settingsBtnRect.y - S(6));
-            }
             return true;
         }
 
