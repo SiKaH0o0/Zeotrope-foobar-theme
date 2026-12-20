@@ -29,26 +29,14 @@
 
 ---
 
-**Zeotrope（走马灯）** 是一套基于单个 `foo_uie_jsplitter` 面板原生绘制的 **foobar2000 v2** 主题——零外置图片依赖，追求干净、克制、沉浸的画片式听歌体验。
+**Zeotrope（走马灯）** 是一套基于单个 `foo_uie_jsplitter` 面板原生绘制的 **foobar2000 v2** 主题，追求干净、克制、沉浸的听歌体验。
 
-## 设计与功能
+## 为什么做这个
 
-- **极简主界面**
-  - **左侧 — 可收缩曲库侧栏（`ui_sidebar.js`）**：无标题、无多余干扰。左上角仅放放大镜图标（点击展开支持中文 IME 的内联搜索框），右上角放收缩图标，列表干净延伸到底部。
-    - 多首歌曲的文件夹排在最上方，按字母排序，显示文件夹图标封面、名称与灰色歌曲数。
-    - 单首歌曲不套文件夹，直接显示歌曲封面、标题与淡灰色作者，排在文件夹下方。
-    - 正在播放歌曲所属的文件夹自动原地向下展开并缩进，其他文件夹默认收起。
-    - 悬停文件夹右侧依次显示：**爱心（收藏整夹）**、**替换播放列表并播放**、**加号 `+`（追加到当前播放列表不清空）**。
-    - 右键任意文件夹、单曲或播放列表行会弹出**自定义圆角右键菜单（`ui_menu.js`）**，内置红色 **`移除`** 选项（仅从播放列表移除并在媒体库视图中隐藏，**绝不会删除硬盘上的音频文件**；被隐藏的曲目可在右上角 **`⚙`** 菜单中一键恢复）。
-  - **中间 — 当前播放列表（`ui_playlist.js`）**：最左侧圆角封面、标题与淡色作者、右侧时长（红心与时长互不重叠）。悬停右侧显示 **爱心** 与 **`×`（移除）**。支持**上下拖拽排序**（含边缘自动滚动与撤销备份）。
-  - **底部 — 流媒体播控栏（`ui_player.js`）**：左侧封面、歌名与歌手（点击打开走马灯详情页）；正中对称 **爱心 · 上一曲 · 播放/暂停 · 下一曲 · 播放模式**（列表循环 / 单曲循环 / 列表随机）；右侧极简静音与音量滑块。
-  - **顶边 — 两态动态声波进度条（`waveform.js`）**：常态为贴边极简细线；悬停（`90ms` 防误触）或拖拽时平滑向上展开单向圆角真实音频声波与暖橙色时间胶囊（`200ms easeOutCubic`，零布局跳动）。菜单内共提供 5 种风格切换。
-- **沉浸「走马灯」歌曲详情覆盖页（`ui_zoetrope.js`）**
-  - 点击播放列表或底部栏中**正在播放的歌曲**即可打开：
-    - **左侧约 3/4**：大幅高清封面铺满左侧（搭配柔和 `StackBlur` 氛围底图）。
-    - **右侧约 1/4**：自动换行、平滑滚动的歌词区（自动读取 `.lrc` / `.txt` 与内嵌歌词标签，支持双语同时间戳双行高亮与点击歌词跳转进度）。
-  - 切歌时，上一首与下一首完整画片连同封面和歌词隔着细胶片间隙像走马灯一样**水平平滑滑动切换**（`420ms easeOutCubic`）。
-- **无边框窗口、明暗双色 & 中英双语**：隐藏系统标题栏并保留 Win11 圆角、边缘缩放与吸附；右上角真矢量月牙/太阳图标 + 6 齿设置齿轮（**`⚙`**，圆角浮层菜单含实时深色开关与悬停二级子菜单）+ `— □ ×`；支持 **简体中文 / English** 与自动 `window.DPI` 缩放。
+- **干净的界面**：整套界面只用了一个 `foo_uie_jsplitter` 面板，也不用折腾一堆嵌套分栏。
+- **画片式详情页**：点一下正在播的歌会切到封面 + 歌词全屏视图；切歌时封面和歌词会平滑移动。
+- **按文件夹看曲库**：贴合本地下载/整理音乐的习惯——多首歌按文件夹归组；打了爱心的文件夹和单曲统一置顶在「我喜欢的」里。
+- **支持列表拖放**：播放列表支持拖拽来排序歌曲。
 
 ## 快速上手
 
@@ -62,9 +50,9 @@
 | **[foo_ui_columns](https://yuo.be/columns-ui)** | 最新版（x64） | 一键导入 `Zeotrope.fcl` 所需；Default UI 用户也可手动加载 `main.js`。 |
 
 ### 2. 安装到 `themes\Zeotrope` 目录
-`Zeotrope.fcl` 使用相对于 `profile` 的便携路径 `themes\Zeotrope\main.js`（不写死盘符）：
+`Zeotrope.fcl` 使用相对于 `profile` 的便携路径 `themes\Zeotrope\main.js`：
 
-- **方式 A — 一键安装脚本（ZIP 下载推荐）**：无论解压出来的文件夹叫什么（比如 `Zeotrope-foobar-theme-main`），直接双击 **`install.bat`**，会自动探测 `%APPDATA%\foobar2000-v2`（或手动输入便携版目录），复制为 `themes\Zeotrope\`，并检查 `foo_uie_jsplitter` 与 `foo_ui_columns` 是否已安装。
+- **方式 A — 一键安装脚本（ZIP 下载推荐）**：无论解压出来的文件夹叫什么（比如 `Zeotrope-foobar-theme-main`），直接双击 **`install.bat`**，复制为 `themes\Zeotrope\`，并检查 `foo_uie_jsplitter` 与 `foo_ui_columns` 是否已安装。
 - **方式 B — Git 克隆** 到 `<foobar2000>\profile\themes\`（便携版）或 `%APPDATA%\foobar2000-v2\themes\`（标准版）：
 
 ```powershell
@@ -74,8 +62,10 @@ git clone https://github.com/meelo-shi/Zeotrope-foobar-theme.git Zeotrope
 - **方式 C — Release 压缩包**：仓库已配置 GitHub Actions，推送 `v*` 标签会自动打出顶层目录固定为 `Zeotrope/` 的 `Zeotrope.zip`。
 
 ### 3. 在 foobar2000 中启用
-- **Columns UI**：`Ctrl + P` → **Display → Columns UI → Main** → **Import...** → 选择 **`Zeotrope.fcl`**。
-- **Default UI**：开启 **View → Layout → Enable layout editing mode** → 右键主区域 → **Replace UI Element → JSplitter** → 关闭编辑模式 → 右键面板 → **Configure...** → **Script source → File** → 选择 `main.js`。
+两者跑出来的界面一样，区别只在是否多装一个 `Columns UI` 插件：
+
+- **Columns UI（推荐，一键导入）**：`Ctrl + P` → **Display → Columns UI → Main** → **Import...** → 选择 **`Zeotrope.fcl`**（内置相对路径并自动隐藏原生栏）。
+- **Default UI（自带界面，少装插件）**：开启 **View → Layout → Enable layout editing mode** → 右键主区域 → **Replace UI Element → JSplitter** → 关闭编辑模式 → 右键面板 → **Configure...** → **Script source → File** → 选择 `main.js`。
 
 ## 快捷键与操作
 

@@ -29,26 +29,14 @@
 
 ---
 
-**Zeotrope** (a spinning picture-strip lantern) is a distraction-free **foobar2000 v2** theme rendered inside a single `foo_uie_jsplitter` panel with zero external image assets.
+**Zeotrope** is a clean, distraction-free **foobar2000 v2** theme rendered natively inside a single `foo_uie_jsplitter` panel.
 
-## Design & Features
+## What's different
 
-- **Minimalist Main Shell**
-  - **Left — Collapsible Library Sidebar (`ui_sidebar.js`)**: Pure search icon (top-left, expands inline CJK IME-aware search) and sidebar collapse icon (top-right). No titles or clutter; the list flows cleanly to the bottom edge.
-    - Folders (`≥ 2` tracks) sit on top sorted A–Z with a folder cover, name, and muted track count.
-    - Single-track folders appear below directly with their own cover, title, and muted artist.
-    - The currently playing track's folder auto-expands downward in place with subtle indentation; others stay collapsed.
-    - Hover any folder for quick actions: **Favorite folder (Heart)**, **Replace playlist & play**, and **Append (`+`)**.
-    - Right-click any folder, track, or playlist row to open a **custom rounded context menu (`ui_menu.js`)** with a red **`Remove`** option (safely removes items from playlists and hides them in Zeotrope Media Library view — **never deletes audio files from disk**; hidden items can be restored from the top-right **`⚙`** menu).
-  - **Center — Spacious Current Playlist (`ui_playlist.js`)**: Cover on the left, title & muted artist, duration on the right (with non-overlapping favorite heart). Hover reveals **Heart** and **Remove (`×`)**. Supports **vertical drag-to-reorder** with edge auto-scroll and `UndoBackup`.
-  - **Bottom — Streaming-Style Player Bar (`ui_player.js`)**: Left cover/title/artist (click to open Zoetrope view); centered symmetric **Heart · Prev · Play/Pause · Next · Playback Mode** (`List Repeat / Single Repeat / Shuffle`); right minimal mute toggle & volume slider.
-  - **Top Edge — Morphing Waveform Seekbar (`waveform.js`)**: Thin baseline at rest; hover (`90ms` debounce) or drag smoothly raises a single-direction rounded audio waveform and floating time capsule (`200ms easeOutCubic`) with zero layout shift. Includes 5 selectable styles in the gear menu.
-- **Immersive Zoetrope Detail Overlay (`ui_zoetrope.js`)**
-  - Click the currently playing track (in the playlist or bottom bar) to focus on it:
-    - **Left (~74%)**: Full-bleed album cover over a soft `StackBlur` ambient backdrop.
-    - **Right (~26%)**: Wrapped, auto-scrolling synced lyrics (reads sidecar `.lrc` / `.txt` with auto charset detection + embedded tags; highlights bilingual lines sharing the same timestamp; click any synced line to seek).
-  - Switching tracks slides the outgoing and incoming frames horizontally across a film gap (`420ms easeOutCubic`) like frames of a zoetrope.
-- **Frameless Window, Light/Dark & Bilingual UI**: Hides the native title bar while preserving Windows 11 rounded corners, edge resizing, and Snap Layouts. Top-right vector Sun/Moon toggle + 6-tooth Settings gear (**`⚙`**, custom floating popover with live Dark Mode switch and hover submenus) + `— □ ×`. Built-in **English / Simplified Chinese** switcher and automatic `window.DPI` scaling.
+- **Clean interface**: The whole UI lives inside a single `foo_uie_jsplitter` panel, with no nested layout splits to juggle.
+- **Frame-style detail view**: Click the now-playing track to open a full-view cover and lyrics page; switching tracks slides the cover and lyrics smoothly.
+- **Folder-first library**: Matches how local downloads and libraries are organized on disk — multi-track folders stay grouped together, and hearted folders and singles stay pinned in **Favorites**.
+- **Drag-and-drop playlist**: Drag tracks to reorder your playlist.
 
 ## Quick Start
 
@@ -62,9 +50,9 @@ Install these three items first (drop `.fb2k-component` files into **Preferences
 | **[foo_ui_columns](https://yuo.be/columns-ui)** | Latest (x64) | Needed for 1-click `Zeotrope.fcl` import (Default UI users can load `main.js` manually). |
 
 ### 2. Install into `themes\Zeotrope`
-`Zeotrope.fcl` references the profile-relative path `themes\Zeotrope\main.js` (no hardcoded drive letters):
+`Zeotrope.fcl` references the profile-relative path `themes\Zeotrope\main.js`:
 
-- **Option A — One-click script (recommended for ZIP downloads)**: Extract the ZIP anywhere (even if named `Zeotrope-foobar-theme-main`) and double-click **`install.bat`**. It detects `%APPDATA%\foobar2000-v2` (or asks for your portable foobar2000 path), copies files into `themes\Zeotrope\`, and checks whether `foo_uie_jsplitter` and `foo_ui_columns` are installed.
+- **Option A — One-click script (recommended for ZIP downloads)**: Extract the ZIP anywhere (even if named `Zeotrope-foobar-theme-main`) and double-click **`install.bat`**. It copies files into `themes\Zeotrope\` and checks whether `foo_uie_jsplitter` and `foo_ui_columns` are installed.
 - **Option B — Git clone** into `<foobar2000>\profile\themes\` (portable) or `%APPDATA%\foobar2000-v2\themes\` (standard):
 
 ```powershell
@@ -74,8 +62,10 @@ git clone https://github.com/meelo-shi/Zeotrope-foobar-theme.git Zeotrope
 - **Option C — Release ZIP**: Tag pushes automatically build a `Zeotrope.zip` artifact via GitHub Actions with the top-level folder fixed to `Zeotrope/`.
 
 ### 3. Activate in foobar2000
-- **Columns UI**: `Ctrl + P` → **Display → Columns UI → Main** → **Import...** → select **`Zeotrope.fcl`**.
-- **Default UI**: **View → Layout → Enable layout editing mode** → right-click main area → **Replace UI Element → JSplitter** → exit editing mode → right-click panel → **Configure...** → **Script source → File** → select `main.js`.
+Both render the exact same theme — pick whichever shell you use:
+
+- **Columns UI (recommended, 1-click)**: `Ctrl + P` → **Display → Columns UI → Main** → **Import...** → select **`Zeotrope.fcl`** (uses a portable relative path and hides native bars automatically).
+- **Default UI (built-in, no extra UI plugin)**: **View → Layout → Enable layout editing mode** → right-click the main area → **Replace UI Element → JSplitter** → exit editing mode → right-click the panel → **Configure...** → **Script source → File** → select `main.js`.
 
 ## Shortcuts
 
@@ -109,4 +99,4 @@ git clone https://github.com/meelo-shi/Zeotrope-foobar-theme.git Zeotrope
 
 ## License
 
-Released under the [GNU AGPLv3 License](LICENSE). Copyright (C) 2026 Jeluid.
+Released under the [GNU AGPLv3 License](LICENSE) (Copyright (C) 2026 Jeluid). Modified versions distributed or offered over a network must be open-sourced under the same license.
