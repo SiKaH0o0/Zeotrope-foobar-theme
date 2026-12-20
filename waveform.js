@@ -214,7 +214,7 @@ const WaveformBar = {
         this.waveProgress = 0;
         this.waveTarget = 0;
 
-        if (!handle) {
+        if (!handle || !(handle.Length > 0)) {
             window.Repaint();
             return;
         }
@@ -335,8 +335,8 @@ const WaveformBar = {
         }
 
         const c = Theme.c;
-        gr.FillSolidRect(x, y, w, h, c.bgWave);
-        gr.DrawLine(x, y + h - 1, x + w, y + h - 1, 1, c.border);
+        // Blend cleanly with the top header background for all seekbar styles.
+        gr.FillSolidRect(x, y, w, h, c.bgHeader);
 
         if (this.style === "capsule") {
             this.drawCapsule(gr, x, y, w, h, progress, leftTime, rightTime, len);

@@ -14,9 +14,29 @@ const HeaderBar = {
     waveSlotRect: { x: 0, y: 0, w: 0, h: 0 },
     buttons: [], // Hit areas from the last draw.
     coverRect: { x: 0, y: 0, w: 0, h: 0 },
+    volRect: { x: 0, y: 0, w: 0, h: 0 },
+    draggingVol: false,
     hoverId: null,
     tooltip: null,
     maxArea: null,
+
+    volToLinear(db) {
+        if (db <= -100) return 0;
+        if (db >= 0) return 1;
+        return Math.pow(10, db / 40);
+    },
+
+    linearToVol(lin) {
+        if (lin <= 0.001) return -100;
+        if (lin >= 1) return 0;
+        return Math.max(-100, Math.min(0, 40 * Math.log10(lin)));
+    },
+
+    setVolumeAt(x) {
+        if (!this.volRect || this.volRect.w <= 0) return;
+        const ratio = Math.max(0, Math.min(1, (x - this.volRect.x) / this.volRect.w));
+        fb.Volume = this.linearToVol(ratio);
+    },
 
     updateTooltip(text) {
         if (!this.tooltip) {
@@ -147,8 +167,7 @@ const HeaderBar = {
             ? ArtCache.get(this.nowPlayingMeta.artKey, this.nowPlayingMeta.handle, Math.max(220, coverSize * 2))
             : null;
         if (artImg) {
-            gr.SetInterpolationMode(7);
-            gr.DrawImage(artImg, cx, cy, coverSize, coverSize, 0, 0, artImg.Width, artImg.Height);
+            drawCoverFit(gr, artImg, cx, cy, coverSize, coverSize);
             gr.DrawRect(cx, cy, coverSize, coverSize, 1, c.border);
         } else {
             Icons.drawCoverPlaceholder(gr, cx, cy, coverSize, coverSize);
@@ -236,6 +255,34 @@ const HeaderBar = {
         addBtn("sac", sacX - S(22), ctrlMidY - S(14), S(44), S(28), T("tipSac"));
         if (this.hoverId === "sac") gr.FillRoundRect(sacX - S(22), ctrlMidY - S(14), S(44), S(28), S(14), S(14), c.bgHover);
         gr.GdiDrawText("SAC", Theme.fonts.smallBold, (isSac || this.hoverId === "sac") ? c.accent : c.iconMuted, sacX - S(22), ctrlMidY - S(14), S(44), S(28), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+
+        // Right side of Row 2: compact mute toggle + sleek volume slider (shown when space allows).
+        const rightVolEnd = x + w - S(18);
+        const volW = S(86);
+        const volX = rightVolEnd - volW;
+        const muteX = volX - S(18);
+        if (muteX - S(14) > sacX + S(32)) {
+            this.volRect = { x: volX, y: ctrlMidY - S(12), w: volW, h: S(24) };
+            addBtn("mute", muteX - S(13), ctrlMidY - S(13), S(26), S(26), T("tipMute"));
+            const muted = fb.Volume <= -99;
+            Icons.drawVolume(gr, muteX, ctrlMidY, Sf(7), (muted || this.hoverId === "mute") ? c.accent : c.iconMuted, muted);
+
+            const vLin = this.volToLinear(fb.Volume);
+            const trH = Math.max(3, S(4));
+            const trackY = ctrlMidY - Math.floor(trH / 2);
+            gr.SetSmoothingMode(4);
+            gr.FillRoundRect(volX, trackY, volW, trH, trH / 2, trH / 2, c.borderStrong);
+            const fillW = Math.max(0, Math.round(volW * vLin));
+            if (fillW > 0) {
+                gr.FillRoundRect(volX, trackY, fillW, trH, trH / 2, trH / 2, c.accent);
+            }
+            const thumbX = volX + fillW;
+            const thumbR = Sf(5.4);
+            gr.FillEllipse(thumbX - thumbR, ctrlMidY - thumbR, thumbR * 2, thumbR * 2, c.accent);
+            gr.DrawEllipse(thumbX - thumbR, ctrlMidY - thumbR, thumbR * 2, thumbR * 2, Sf(1.4), c.bgWave);
+        } else {
+            this.volRect = { x: 0, y: 0, w: 0, h: 0 };
+        }
     },
 
     /** Open the theme menu and execute the selected command. */
@@ -268,9 +315,15 @@ const HeaderBar = {
         langSub.AppendTo(menu, 16, T("menuLang"));
         menu.AppendMenuItem(0, 5, T("menuRefresh"));
         menu.AppendMenuSeparator();
-        menu.AppendMenuItem(0, 8, T("menuToggleToolbars"));
-        menu.AppendMenuItem(0, 9, T("menuToggleStatusBar"));
-        menu.AppendMenuItem(0, 10, T("menuToggleStatusPane"));
+        const isDui = (window.InstanceType === 1);
+        if (isDui) {
+            menu.AppendMenuItem(0, 11, T("menuToggleMainMenu"));
+            menu.AppendMenuItem(0, 12, T("menuToggleStatusBar"));
+        } else {
+            menu.AppendMenuItem(0, 8, T("menuToggleToolbars"));
+            menu.AppendMenuItem(0, 9, T("menuToggleStatusBar"));
+            menu.AppendMenuItem(0, 10, T("menuToggleStatusPane"));
+        }
         menu.AppendMenuItem(0, 6, T("menuPrefs"));
         menu.AppendMenuItem(0, 7, T("menuReload"));
 
@@ -285,6 +338,12 @@ const HeaderBar = {
             case 8: fb.RunMainMenuCommand("View/Show toolbars"); break;
             case 9: fb.RunMainMenuCommand("View/Show status bar"); break;
             case 10: fb.RunMainMenuCommand("View/Show status pane"); break;
+            case 11:
+                try { if (fb.Window) fb.Window.MainMenuHidden = !fb.Window.MainMenuHidden; } catch (e) {}
+                break;
+            case 12:
+                try { if (fb.Window) fb.Window.StatusBarHidden = !fb.Window.StatusBarHidden; } catch (e) {}
+                break;
             // UI scale submenu.
             case 101: Theme.setUserZoom(0.85); window.Repaint(); break;
             case 102: Theme.setUserZoom(1.0); window.Repaint(); break;
@@ -313,6 +372,12 @@ const HeaderBar = {
     onMouseDown(x, y) {
         if (!this.inHeaderOrCtrl(x, y)) return false;
 
+        if (this.volRect && this.volRect.w > 0 && pointInRect(x, y, this.volRect)) {
+            this.draggingVol = true;
+            this.setVolumeAt(x);
+            return true;
+        }
+
         if (pointInRect(x, y, this.coverRect)) {
             if (fb.IsPlaying) fb.RunMainMenuCommand("Playback/Seek/Jump to playing item");
             return true;
@@ -333,6 +398,7 @@ const HeaderBar = {
                     case "stop": fb.Stop(); break;
                     case "prev": fb.Prev(); break;
                     case "next": fb.Next(); break;
+                    case "mute": fb.VolumeMute(); break;
                     case "sac": fb.StopAfterCurrent = !fb.StopAfterCurrent; break;
                     case "repeat":
                         if (plman.PlaybackOrder === 1) plman.PlaybackOrder = 2;
@@ -379,6 +445,10 @@ const HeaderBar = {
     },
 
     onMouseMove(x, y) {
+        if (this.draggingVol) {
+            this.setVolumeAt(x);
+            return true;
+        }
         let nextHover = null;
         let tipText = "";
         if (this.inHeaderOrCtrl(x, y)) {
@@ -399,10 +469,20 @@ const HeaderBar = {
     },
 
     onMouseUp() {
+        if (this.draggingVol) {
+            this.draggingVol = false;
+            return true;
+        }
         return false;
     },
 
     onWheel(x, y, step) {
+        if (this.volRect && this.volRect.w > 0 && pointInRect(x, y, this.volRect)) {
+            const cur = this.volToLinear(fb.Volume);
+            const next = Math.max(0, Math.min(1, cur + step * 0.05));
+            fb.Volume = this.linearToVol(next);
+            return true;
+        }
         return false;
     }
 };

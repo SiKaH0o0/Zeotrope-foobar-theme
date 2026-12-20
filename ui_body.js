@@ -360,8 +360,7 @@ const BodyView = {
 
                     const img = ArtCache.get(alb.key, alb.repHandle, Math.max(240, coverSize));
                     if (img) {
-                        gr.SetInterpolationMode(7);
-                        gr.DrawImage(img, cx, cy, coverSize, coverSize, 0, 0, img.Width, img.Height);
+                        drawCoverFit(gr, img, cx, cy, coverSize, coverSize);
                     } else {
                         Icons.drawCoverPlaceholder(gr, cx, cy, coverSize, coverSize);
                     }
@@ -417,8 +416,7 @@ const BodyView = {
             const ay = y + Math.floor((h - artSize) / 2);
             const img = ArtCache.get(alb.key, alb.repHandle, Math.max(240, artSize));
             if (img) {
-                gr.SetInterpolationMode(7);
-                gr.DrawImage(img, ax, ay, artSize, artSize, 0, 0, img.Width, img.Height);
+                drawCoverFit(gr, img, ax, ay, artSize, artSize);
             } else {
                 Icons.drawCoverPlaceholder(gr, ax, ay, artSize, artSize);
             }

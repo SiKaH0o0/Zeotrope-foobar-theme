@@ -179,6 +179,7 @@ const I18N = {
         menuLang: "Language / 语言",
         menuRefresh: "Refresh Library Index",
         menuToggleToolbars: "Show / Hide Native Toolbars",
+        menuToggleMainMenu: "Show / Hide Native Menu Bar",
         menuToggleStatusBar: "Show / Hide Native Status Bar",
         menuToggleStatusPane: "Show / Hide Native Status Pane",
         menuPrefs: "foobar2000 Preferences",
@@ -193,7 +194,8 @@ const I18N = {
         tipNext: "Next Track",
         tipRepeat: "Cycle Repeat Mode",
         tipShuffle: "Toggle Shuffle",
-        tipSac: "Stop After Current"
+        tipSac: "Stop After Current",
+        tipMute: "Mute / Unmute"
     },
     zh: {
         idleHint: "双击专辑封面或右侧曲目开始播放",
@@ -233,6 +235,7 @@ const I18N = {
         menuLang: "Language / 语言",
         menuRefresh: "刷新媒体库索引",
         menuToggleToolbars: "显示 / 隐藏原生工具栏 (Show toolbars)",
+        menuToggleMainMenu: "显示 / 隐藏原生菜单栏 (Main menu)",
         menuToggleStatusBar: "显示 / 隐藏原生状态栏 (Show status bar)",
         menuToggleStatusPane: "显示 / 隐藏原生状态面板 (Show status pane)",
         menuPrefs: "foobar2000 偏好设置 (Preferences)",
@@ -247,7 +250,8 @@ const I18N = {
         tipNext: "下一曲",
         tipRepeat: "切换循环模式",
         tipShuffle: "切换随机播放",
-        tipSac: "当前曲目后停止"
+        tipSac: "当前曲目后停止",
+        tipMute: "静音 / 取消静音"
     }
 };
 
@@ -576,6 +580,25 @@ const Icons = {
 // ---------------------------------------------------------------------------
 // Formatting and hit testing
 // ---------------------------------------------------------------------------
+
+/** Draw an image centered inside a box using aspect-fill (cover crop) without stretching. */
+function drawCoverFit(gr, img, x, y, w, h) {
+    if (!img || w <= 0 || h <= 0 || img.Width <= 0 || img.Height <= 0) return;
+    const iw = img.Width;
+    const ih = img.Height;
+    const srcRatio = iw / ih;
+    const dstRatio = w / h;
+    let sx = 0, sy = 0, sw = iw, sh = ih;
+    if (srcRatio > dstRatio) {
+        sw = ih * dstRatio;
+        sx = (iw - sw) / 2;
+    } else if (srcRatio < dstRatio) {
+        sh = iw / dstRatio;
+        sy = (ih - sh) / 2;
+    }
+    gr.SetInterpolationMode(7);
+    gr.DrawImage(img, x, y, w, h, sx, sy, sw, sh);
+}
 
 /** Format seconds as m:ss, or h:mm:ss for long tracks. */
 function formatTime(sec) {

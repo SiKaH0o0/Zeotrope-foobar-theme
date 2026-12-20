@@ -259,15 +259,15 @@ function on_playback_seek(time) {
 
 // These callbacks only affect controls in the header.
 function on_volume_change(val) {
-    window.RepaintRect(HeaderBar.rect.x, HeaderBar.rect.y, HeaderBar.rect.w, HeaderBar.rect.h);
+    window.RepaintRect(HeaderBar.ctrlRect.x, HeaderBar.ctrlRect.y, HeaderBar.ctrlRect.w, HeaderBar.ctrlRect.h);
 }
 
 function on_playback_order_changed(new_order_index) {
-    window.RepaintRect(HeaderBar.rect.x, HeaderBar.rect.y, HeaderBar.rect.w, HeaderBar.rect.h);
+    window.RepaintRect(HeaderBar.ctrlRect.x, HeaderBar.ctrlRect.y, HeaderBar.ctrlRect.w, HeaderBar.ctrlRect.h);
 }
 
 function on_playlist_stop_after_current_changed(state) {
-    window.RepaintRect(HeaderBar.rect.x, HeaderBar.rect.y, HeaderBar.rect.w, HeaderBar.rect.h);
+    window.RepaintRect(HeaderBar.ctrlRect.x, HeaderBar.ctrlRect.y, HeaderBar.ctrlRect.w, HeaderBar.ctrlRect.h);
 }
 
 // ---------------------------------------------------------------------------
@@ -341,16 +341,20 @@ function on_playlist_items_reordered(playlistIndex) {
 }
 
 function on_metadb_changed(handle_list, fromhook) {
-    // Titles and ratings are cached during rebuild(), so refresh lazily.
+    // Refresh now-playing immediately; skip full library rebuilds for hook/stats-only updates.
     HeaderBar.updateNowPlaying();
-    scheduleLibraryRebuild();
-    schedulePlaylistRebuild();
+    if (!fromhook) {
+        scheduleLibraryRebuild();
+        schedulePlaylistRebuild();
+    } else {
+        window.RepaintRect(HeaderBar.rect.x, HeaderBar.rect.y, HeaderBar.rect.w, HeaderBar.rect.h);
+    }
 }
 
 function on_playback_edited(handle) {
+    // Avoid rebuilding the entire library index on live stream/metadata edits.
     HeaderBar.updateNowPlaying();
-    scheduleLibraryRebuild();
-    schedulePlaylistRebuild();
+    window.RepaintRect(HeaderBar.rect.x, HeaderBar.rect.y, HeaderBar.rect.w, HeaderBar.rect.h);
 }
 
 // ---------------------------------------------------------------------------

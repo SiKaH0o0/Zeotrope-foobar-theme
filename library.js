@@ -48,17 +48,22 @@ const ArtCache = {
 
     get(key, handle, size) {
         if (!key || !handle) return null;
+        const reqSize = size || 220;
         if (this.map.has(key)) {
-            const val = this.map.get(key);
-            // Re-insert so the entry moves to the newest end of the Map.
-            this.map.delete(key);
-            this.map.set(key, val);
-            return val;
+            const entry = this.map.get(key);
+            // If cached at a smaller target than needed (e.g. header vs drawer on HiDPI), re-fetch.
+            if (!entry.img || entry.reqSize >= reqSize || !entry.wasDownscaled) {
+                this.map.delete(key);
+                this.map.set(key, entry);
+                return entry.img;
+            }
         }
-        if (this.pending.has(key)) return null;
+        if (this.pending.has(key)) {
+            return this.map.has(key) ? this.map.get(key).img : null;
+        }
 
         const hKey = handle.RawPath + "|" + handle.SubSong;
-        const req = { key, size: size || 220 };
+        const req = { key, size: reqSize };
         this.pending.add(key);
 
         // One in-flight request per handle can satisfy several cache keys
@@ -66,7 +71,7 @@ const ArtCache = {
         const queued = this.handleReqs.get(hKey);
         if (queued) {
             queued.push(req);
-            return null;
+            return this.map.has(key) ? this.map.get(key).img : null;
         }
 
         this.handleReqs.set(hKey, [req]);
@@ -76,7 +81,7 @@ const ArtCache = {
             this.pending.delete(key);
             this.handleReqs.delete(hKey);
         }
-        return null;
+        return this.map.has(key) ? this.map.get(key).img : null;
     },
 
     onDone(handle, artId, image) {
@@ -89,31 +94,42 @@ const ArtCache = {
         for (const req of reqs) {
             this.pending.delete(req.key);
             let resized = null;
+            let wasDownscaled = false;
             if (image) {
                 try {
-                    // Resize once on arrival and never upscale low-resolution art.
-                    const s = req.size;
-                    resized = (image.Width > s || image.Height > s) ? image.Resize(s, s, 7) : image;
+                    // Preserve aspect ratio and never upscale low-resolution art.
+                    const iw = image.Width;
+                    const ih = image.Height;
+                    const maxDim = Math.max(iw, ih);
+                    if (maxDim > req.size && iw > 0 && ih > 0) {
+                        const scale = req.size / maxDim;
+                        const nw = Math.max(1, Math.round(iw * scale));
+                        const nh = Math.max(1, Math.round(ih * scale));
+                        resized = image.Resize(nw, nh, 7);
+                        wasDownscaled = true;
+                    } else {
+                        resized = image;
+                    }
                 } catch (e) {
                     resized = image;
                 }
             }
-            this.put(req.key, resized);
+            this.put(req.key, { img: resized, reqSize: req.size, wasDownscaled });
         }
         return true;
     },
 
-    put(key, image) {
+    put(key, entry) {
         if (this.map.has(key)) {
-            this.totalPixels -= this.pixelCount(this.map.get(key));
+            this.totalPixels -= this.pixelCount(this.map.get(key).img);
             this.map.delete(key);
         }
-        this.map.set(key, image);
-        this.totalPixels += this.pixelCount(image);
+        this.map.set(key, entry);
+        this.totalPixels += this.pixelCount(entry.img);
 
         while ((this.map.size > this.maxEntries || this.totalPixels > this.maxPixels) && this.map.size > 1) {
             const oldestKey = this.map.keys().next().value;
-            this.totalPixels -= this.pixelCount(this.map.get(oldestKey));
+            this.totalPixels -= this.pixelCount(this.map.get(oldestKey).img);
             this.map.delete(oldestKey);
         }
     },
@@ -413,9 +429,31 @@ const Library = {
         return idx;
     },
 
-    /** Play an album immediately using the internal browser playlist. */
+    /** Find the playlist index of the given track handle inside the active playlist, or -1. */
+    findTrackInActivePlaylist(trackHandle) {
+        if (!trackHandle) return -1;
+        const ap = plman.ActivePlaylist;
+        if (ap < 0 || ap >= plman.PlaylistCount) return -1;
+        const targetKey = trackHandle.RawPath + "|" + trackHandle.SubSong;
+        const items = plman.GetPlaylistItems(ap);
+        for (let i = 0; i < items.Count; i++) {
+            const h = items[i];
+            if ((h.RawPath + "|" + h.SubSong) === targetKey) return i;
+        }
+        return -1;
+    },
+
+    /** Play an album immediately. In playlist-fallback mode, play in place so the grid does not collapse. */
     playAlbum(albumObj) {
         if (!albumObj || !albumObj.tracks.length) return;
+        if (this.usingPlaylistFallback) {
+            const ap = plman.ActivePlaylist;
+            const idx = this.findTrackInActivePlaylist(albumObj.tracks[0].handle);
+            if (ap >= 0 && idx >= 0) {
+                plman.ExecutePlaylistDefaultAction(ap, idx);
+                return;
+            }
+        }
         const targetIdx = this.ensureBrowsePlaylist();
         if (targetIdx < 0) return;
         const handles = fb.CreateHandleList();
@@ -432,7 +470,7 @@ const Library = {
         plman.ExecutePlaylistDefaultAction(targetIdx, 0);
     },
 
-    /** Append an album to the current active playlist without replacing it. */
+    /** Append an album to the current active playlist without replacing or duplicating existing fallback tracks. */
     sendAlbumToActivePlaylist(albumObj) {
         if (!albumObj || !albumObj.tracks.length) return;
         let targetIdx = plman.ActivePlaylist;
@@ -441,16 +479,36 @@ const Library = {
             if (targetIdx < 0) return;
             plman.ActivePlaylist = targetIdx;
         }
+        const existingKeys = new Set();
+        if (this.usingPlaylistFallback) {
+            const existing = plman.GetPlaylistItems(targetIdx);
+            for (let i = 0; i < existing.Count; i++) {
+                const h = existing[i];
+                existingKeys.add(h.RawPath + "|" + h.SubSong);
+            }
+        }
         const handles = fb.CreateHandleList();
         for (const t of albumObj.tracks) {
+            const k = t.handle.RawPath + "|" + t.handle.SubSong;
+            if (this.usingPlaylistFallback && existingKeys.has(k)) continue;
             handles.Add(t.handle);
         }
-        plman.InsertPlaylistItems(targetIdx, plman.PlaylistItemCount(targetIdx), handles, false);
+        if (handles.Count > 0) {
+            plman.InsertPlaylistItems(targetIdx, plman.PlaylistItemCount(targetIdx), handles, false);
+        }
     },
 
-    /** Replace the browser playlist with an album and start at the chosen track. */
+    /** Play a single track. In playlist-fallback mode, play in place so the grid does not collapse. */
     playSingleTrack(trackObj, albumObj) {
         if (!trackObj || !albumObj) return;
+        if (this.usingPlaylistFallback) {
+            const ap = plman.ActivePlaylist;
+            const idx = this.findTrackInActivePlaylist(trackObj.handle);
+            if (ap >= 0 && idx >= 0) {
+                plman.ExecutePlaylistDefaultAction(ap, idx);
+                return;
+            }
+        }
         const targetIdx = this.ensureBrowsePlaylist();
         if (targetIdx < 0) return;
         const handles = fb.CreateHandleList();
