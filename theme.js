@@ -356,6 +356,17 @@ function Sf(v) {
 // Crisp Anti-Aliased Vector Icons (no external assets)
 // ---------------------------------------------------------------------------
 
+function safeFillRoundRect(gr, x, y, w, h, rx, ry, col) {
+    if (w <= 0 || h <= 0) return;
+    const arx = Math.min(rx, w * 0.49);
+    const ary = Math.min(ry, h * 0.49);
+    if (arx <= 0.25 || ary <= 0.25) {
+        gr.FillSolidRect(x, y, w, h, col);
+    } else {
+        gr.FillRoundRect(x, y, w, h, arx, ary, col);
+    }
+}
+
 const Icons = {
     drawPlay(gr, cx, cy, r, col) {
         gr.SetSmoothingMode(4);
@@ -372,16 +383,17 @@ const Icons = {
         const bw = Math.max(Sf(2.4), r * 0.34);
         const bh = r * 1.28;
         const gap = r * 0.22;
-        const rad = Sf(1.4);
-        gr.FillRoundRect(cx - gap - bw, cy - bh / 2, bw, bh, rad, rad, col);
-        gr.FillRoundRect(cx + gap, cy - bh / 2, bw, bh, rad, rad, col);
+        const rad = Math.min(Sf(1.4), bw * 0.45);
+        safeFillRoundRect(gr, cx - gap - bw, cy - bh / 2, bw, bh, rad, rad, col);
+        safeFillRoundRect(gr, cx + gap, cy - bh / 2, bw, bh, rad, rad, col);
     },
 
     drawPrev(gr, cx, cy, r, col) {
         gr.SetSmoothingMode(4);
         const bw = Math.max(Sf(1.9), r * 0.24);
         const bh = r * 1.22;
-        gr.FillRoundRect(cx - r * 0.74, cy - bh / 2, bw, bh, Sf(1), Sf(1), col);
+        const rad = Math.min(Sf(1), bw * 0.45);
+        safeFillRoundRect(gr, cx - r * 0.74, cy - bh / 2, bw, bh, rad, rad, col);
         gr.FillPolygon(col, 0, [
             cx + r * 0.72, cy - r * 0.62,
             cx - r * 0.40, cy,
@@ -393,7 +405,8 @@ const Icons = {
         gr.SetSmoothingMode(4);
         const bw = Math.max(Sf(1.9), r * 0.24);
         const bh = r * 1.22;
-        gr.FillRoundRect(cx + r * 0.74 - bw, cy - bh / 2, bw, bh, Sf(1), Sf(1), col);
+        const rad = Math.min(Sf(1), bw * 0.45);
+        safeFillRoundRect(gr, cx + r * 0.74 - bw, cy - bh / 2, bw, bh, rad, rad, col);
         gr.FillPolygon(col, 0, [
             cx - r * 0.72, cy - r * 0.62,
             cx + r * 0.40, cy,
@@ -475,9 +488,9 @@ const Icons = {
         const fx = x + (w - fw) / 2;
         const fy = y + (h - fh) / 2 + h * 0.04;
         // Folder tab
-        gr.FillRoundRect(fx, fy - fh * 0.24, fw * 0.44, fh * 0.40, Sf(2), Sf(2), fgCol);
+        safeFillRoundRect(gr, fx, fy - fh * 0.24, fw * 0.44, fh * 0.40, Sf(2), Sf(2), fgCol);
         // Folder body
-        gr.FillRoundRect(fx, fy, fw, fh, Sf(2.5), Sf(2.5), fgCol);
+        safeFillRoundRect(gr, fx, fy, fw, fh, Sf(2.5), Sf(2.5), fgCol);
     },
 
     drawSidebarToggle(gr, cx, cy, r, collapsed, col) {

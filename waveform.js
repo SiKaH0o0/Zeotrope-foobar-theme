@@ -324,7 +324,7 @@ const WaveformBar = {
                     const hh = barH * 0.55;
                     gr.FillSolidRect(bx, baseY - hh, barW, hh * 2, isPlayed ? c.wavePlayed : c.waveBg);
                 } else {
-                    gr.FillRoundRect(bx, baseY - barH, barW, barH, barRad, barRad, isPlayed ? c.wavePlayed : c.waveBg);
+                    safeFillRoundRect(gr, bx, baseY - barH, barW, barH, barRad, barRad, isPlayed ? c.wavePlayed : c.waveBg);
                     if (this.style === "soundcloud") {
                         const refH = Math.max(Sf(1), barH * 0.28);
                         gr.FillSolidRect(bx, baseY + S(1), barW, refH, withAlpha(isPlayed ? c.wavePlayed : c.waveBg, 85));

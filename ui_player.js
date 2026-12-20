@@ -190,10 +190,10 @@ const PlayerBar = {
             const trH = Math.max(3, S(3.5));
             const trackY = midY - Math.floor(trH / 2);
             gr.SetSmoothingMode(4);
-            gr.FillRoundRect(volX, trackY, volW, trH, trH / 2, trH / 2, c.borderStrong);
+            safeFillRoundRect(gr, volX, trackY, volW, trH, trH / 2, trH / 2, c.borderStrong);
             const fillW = Math.max(0, Math.round(volW * vLin));
             if (fillW > 0) {
-                gr.FillRoundRect(volX, trackY, fillW, trH, trH / 2, trH / 2, c.accent);
+                safeFillRoundRect(gr, volX, trackY, fillW, trH, trH / 2, trH / 2, c.accent);
             }
             const thumbR = (this.hoverId === "vol" || this.draggingVol) ? Sf(5.8) : Sf(4.6);
             const thumbX = volX + fillW;
