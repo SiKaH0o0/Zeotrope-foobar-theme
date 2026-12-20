@@ -1,52 +1,49 @@
 ﻿"use strict";
 
 /**
- * Zeotrope entry point for foobar2000 (JSplitter v4.4+, x64).
+ * Zeotrope (走马灯) v2 — Immersive single-panel theme for foobar2000 v2 (x64).
  *
- * Loads the UI modules, applies the frameless window style, and forwards
- * JSplitter callbacks to the view objects. Rendering lives in theme.js and
- * the ui_*.js modules.
+ * Layout:
+ *   - Left:   Collapsible minimalist Library sidebar (folders A-Z, single tracks below)
+ *   - Center: Spacious current playlist (drag-to-reorder, hover heart & remove)
+ *   - Bottom: Streaming-style player bar + morphing upward waveform seekbar on top edge
+ *   - Overlay: Zoetrope song-detail view (74% cover frame / 26% synced lyrics,
+ *              horizontal film-strip sliding transition between tracks)
  */
 
 window.DefineScript("Zeotrope", {
     author: "Jeluid",
-    version: "1.0.0",
+    version: "2.0.0",
     features: { grab_focus: true, drag_n_drop: false }
 });
 
-// Includes resolve relative to this file, so the theme folder can live anywhere.
 include("theme.js");
 include("library.js");
 include("waveform.js");
-include("ui_header.js");
-include("ui_body.js");
-include("ui_bottom.js");
+include("ui_sidebar.js");
+include("ui_playlist.js");
+include("ui_player.js");
+include("ui_zoetrope.js");
 
-// Receive keyboard and IME input for the quick-search box.
 window.DlgCode = 0x0004 | 0x0080 | 0x0001; // DLGC_WANTALLKEYS | DLGC_WANTCHARS | DLGC_WANTARROWS
 
-// Layout heights in logical 96-DPI pixels. S() converts them to screen pixels.
 const LAYOUT = {
-    headerH: 112,
-    ctrlH: 58,
-    bottomH: 34
+    playerH: 82
 };
 
-// Keep the three-column layout usable at small window sizes.
 function updateWindowSizeLimits() {
     try {
         if (!fb.Window) return;
         fb.Window.MinWidth = Math.max(480, S(760));
-        fb.Window.MinHeight = Math.max(360, S(460));
+        fb.Window.MinHeight = Math.max(360, S(480));
         fb.Window.MinSize = true;
     } catch (e) {}
 }
 
-// Hide the native title bar while keeping Windows 11 resize and Snap Layouts.
+// Frameless window (keeps Win11 rounded corners, edge resize, and Snap Layouts).
 try {
     if (fb.Window) {
         fb.Window.FrameStyle = 1; // FrameStyle.NoCaption
-        // Default UI exposes these flags directly; Columns UI uses Zeotrope.fcl.
         if (window.InstanceType === 1) {
             fb.Window.MainMenuHidden = true;
             fb.Window.StatusBarHidden = true;
@@ -54,17 +51,135 @@ try {
     }
 } catch (e) {}
 
-// Initialize state once before the first paint.
+// Shared native tooltip
+let gTooltip = null;
+function setTooltip(text) {
+    if (!gTooltip) {
+        try { gTooltip = window.CreateTooltip("Segoe UI", 12, 0); } catch (e) { return; }
+    }
+    if (text) {
+        if (gTooltip.Text !== text) gTooltip.Text = text;
+        gTooltip.Activate();
+    } else {
+        gTooltip.Deactivate();
+    }
+}
+
+// Settings menu opened from the sidebar's bottom-left gear icon (or empty-area right-click)
+function openSettingsMenu(x, y) {
+    const menu = window.CreatePopupMenu();
+
+    menu.AppendMenuItem(0, 1, T("menuAddFolder"));
+    menu.AppendMenuItem(0, 2, T("menuAddFiles"));
+    menu.AppendMenuSeparator();
+
+    // Favorites shortcut & playlist switcher
+    const favCount = Favorites.keys.size;
+    menu.AppendMenuItem(favCount > 0 ? 0 : 1, 3, `${T("menuFavoritesToPlaylist")} (${favCount})`);
+    menu.AppendMenuItem(0, 4, T("menuNewPlaylist"));
+
+    const plSub = window.CreatePopupMenu();
+    const ap = plman.ActivePlaylist;
+    for (let i = 0; i < plman.PlaylistCount; i++) {
+        const pn = plman.GetPlaylistName(i) || `Playlist ${i + 1}`;
+        plSub.AppendMenuItem(i === ap ? 8 : 0, 500 + i, `${pn}  (${plman.PlaylistItemCount(i)})`);
+    }
+    plSub.AppendTo(menu, 16, T("menuSwitchPlaylist"));
+
+    menu.AppendMenuSeparator();
+    menu.AppendMenuItem(0, 5, Theme.mode === "light" ? T("menuToDark") : T("menuToLight"));
+
+    const seekSub = window.CreatePopupMenu();
+    seekSub.AppendMenuItem(WaveformBar.style === "morph" ? 8 : 0, 200, T("seekMorph"));
+    seekSub.AppendMenuItem(WaveformBar.style === "soundcloud" ? 8 : 0, 201, T("seekSoundCloud"));
+    seekSub.AppendMenuItem(WaveformBar.style === "aimp" ? 8 : 0, 202, T("seekAimp"));
+    seekSub.AppendMenuItem(WaveformBar.style === "capsule" ? 8 : 0, 203, T("seekCapsule"));
+    seekSub.AppendMenuItem(WaveformBar.style === "thin" ? 8 : 0, 204, T("seekThin"));
+    seekSub.AppendTo(menu, 16, T("menuSeekbar"));
+
+    const zoomSub = window.CreatePopupMenu();
+    zoomSub.AppendMenuItem(Theme.userZoom === 0.85 ? 8 : 0, 101, T("zoomCompact"));
+    zoomSub.AppendMenuItem(Theme.userZoom === 1.0 ? 8 : 0, 102, T("zoomDefault"));
+    zoomSub.AppendMenuItem(Theme.userZoom === 1.15 ? 8 : 0, 103, T("zoomLarge"));
+    zoomSub.AppendMenuItem(Theme.userZoom === 1.3 ? 8 : 0, 104, T("zoomXL"));
+    zoomSub.AppendTo(menu, 16, T("menuZoom"));
+
+    const langSub = window.CreatePopupMenu();
+    langSub.AppendMenuItem(Theme.lang === "zh" ? 8 : 0, 302, "简体中文");
+    langSub.AppendMenuItem(Theme.lang === "en" ? 8 : 0, 301, "English");
+    langSub.AppendTo(menu, 16, T("menuLang"));
+
+    menu.AppendMenuItem(0, 6, T("menuRefresh"));
+    menu.AppendMenuSeparator();
+
+    const isDui = (window.InstanceType === 1);
+    if (isDui) {
+        menu.AppendMenuItem(0, 11, T("menuToggleMainMenu"));
+        menu.AppendMenuItem(0, 12, T("menuToggleStatusBar"));
+    } else {
+        menu.AppendMenuItem(0, 8, T("menuToggleToolbars"));
+        menu.AppendMenuItem(0, 9, T("menuToggleStatusBar"));
+        menu.AppendMenuItem(0, 10, T("menuToggleStatusPane"));
+    }
+    menu.AppendMenuItem(0, 7, T("menuPrefs"));
+    menu.AppendMenuItem(0, 13, T("menuReload"));
+
+    const idx = menu.TrackPopupMenu(x, y);
+    if (idx >= 500 && idx < 500 + plman.PlaylistCount) {
+        plman.ActivePlaylist = idx - 500;
+        PlaylistView.scrollY = 0;
+        window.Repaint();
+        return;
+    }
+    switch (idx) {
+        case 1: fb.RunMainMenuCommand("File/Add folder..."); break;
+        case 2: fb.RunMainMenuCommand("File/Add files..."); break;
+        case 3: {
+            const favTracks = Library.allTracks.filter(t => Favorites.has(t.key));
+            if (favTracks.length > 0) Library.replacePlaylistWithTracks(favTracks, 0);
+            break;
+        }
+        case 4: {
+            const np = plman.CreatePlaylist(plman.PlaylistCount, `Playlist ${plman.PlaylistCount + 1}`);
+            if (np >= 0) plman.ActivePlaylist = np;
+            break;
+        }
+        case 5: Theme.toggle(); window.Repaint(); break;
+        case 6: Library.rebuild(); PlaylistView.rebuild(); window.Repaint(); break;
+        case 7: fb.RunMainMenuCommand("File/Preferences"); break;
+        case 8: fb.RunMainMenuCommand("View/Show toolbars"); break;
+        case 9: fb.RunMainMenuCommand("View/Show status bar"); break;
+        case 10: fb.RunMainMenuCommand("View/Show status pane"); break;
+        case 11: try { if (fb.Window) fb.Window.MainMenuHidden = !fb.Window.MainMenuHidden; } catch (e) {} break;
+        case 12: try { if (fb.Window) fb.Window.StatusBarHidden = !fb.Window.StatusBarHidden; } catch (e) {} break;
+        case 13: window.Reload(); break;
+        case 101: Theme.setUserZoom(0.85); window.Repaint(); break;
+        case 102: Theme.setUserZoom(1.0); window.Repaint(); break;
+        case 103: Theme.setUserZoom(1.15); window.Repaint(); break;
+        case 104: Theme.setUserZoom(1.3); window.Repaint(); break;
+        case 200: WaveformBar.setStyle("morph"); break;
+        case 201: WaveformBar.setStyle("soundcloud"); break;
+        case 202: WaveformBar.setStyle("aimp"); break;
+        case 203: WaveformBar.setStyle("capsule"); break;
+        case 204: WaveformBar.setStyle("thin"); break;
+        case 301: Theme.setLang("en"); PlayerBar.updateNowPlaying(); window.Repaint(); break;
+        case 302: Theme.setLang("zh"); PlayerBar.updateNowPlaying(); window.Repaint(); break;
+    }
+}
+
+// Initialize modules
 Theme.init();
+Favorites.init();
 updateWindowSizeLimits();
 WaveformBar.init();
-BodyView.init();
+Sidebar.init();
 Library.rebuild();
-PlaylistState.rebuild();
-HeaderBar.updateNowPlaying();
+PlaylistView.rebuild();
+PlayerBar.updateNowPlaying();
+ZoetropeView.syncTrack(fb.GetNowPlaying(), true);
 
 // ---------------------------------------------------------------------------
-// Painting and layout
+// Painting
 // ---------------------------------------------------------------------------
 
 function on_paint(gr) {
@@ -74,106 +189,134 @@ function on_paint(gr) {
 
     gr.SetTextRenderingHint(5); // ClearType
 
-    const headerH = S(LAYOUT.headerH);
-    const ctrlH = S(LAYOUT.ctrlH);
-    const bottomH = S(LAYOUT.bottomH);
-    const bodyY = headerH + ctrlH;
-    const bodyH = Math.max(0, h - bodyY - bottomH);
+    const playerH = S(LAYOUT.playerH);
+    const contentH = Math.max(0, h - playerH);
+    const sideW = Math.min(Sidebar.getPixelWidth(), Math.floor(w * 0.48));
 
-    HeaderBar.draw(gr, 0, 0, w, headerH, ctrlH);
-    BodyView.draw(gr, 0, bodyY, w, bodyH);
-    BottomBar.draw(gr, 0, h - bottomH, w, bottomH);
-    // Draw the waveform last: it expands upward over the header.
-    const ws = HeaderBar.waveSlotRect;
-    if (ws.w >= S(170)) {
-        WaveformBar.draw(gr, ws.x, ws.y, ws.w, ws.h);
-    } else {
-        WaveformBar.rect = { x: ws.x, y: ws.y, w: 0, h: ws.h };
+    // Only paint base shell when Zoetrope overlay isn't fully covering it
+    if (ZoetropeView.openProgress < 0.999) {
+        Sidebar.draw(gr, 0, 0, sideW, contentH);
+        PlaylistView.draw(gr, sideW, 0, Math.max(0, w - sideW), contentH);
     }
+
+    // Zoetrope (走马灯) immersive overlay above the bottom player bar
+    if (ZoetropeView.openProgress > 0.005) {
+        ZoetropeView.draw(gr, 0, 0, w, contentH);
+    }
+
+    // Bottom streaming player bar
+    PlayerBar.draw(gr, 0, contentH, w, playerH);
+
+    // Draw morphing waveform LAST so it floats upward cleanly over playlist / Zoetrope with zero layout shift
+    WaveformBar.draw(gr, 0, contentH, w);
 }
 
 function on_size(w, h) {
-    // JSplitter repaints after on_size, so no window.Repaint() call is needed here.
+    // JSplitter repaints automatically after on_size.
 }
 
 // ---------------------------------------------------------------------------
-// Mouse input
+// Mouse & Keyboard Input
 // ---------------------------------------------------------------------------
-
-function on_mouse_lbtn_down(x, y, mask) {
-    if (BottomBar.onMouseDown(x, y)) return;
-    if (WaveformBar.onMouseDown(x, y)) return;
-    if (HeaderBar.onMouseDown(x, y)) return;
-    if (BodyView.onMouseDown(x, y)) return;
-}
-
-function on_mouse_lbtn_dblclk(x, y, mask) {
-    if (HeaderBar.onDoubleClick(x, y)) return;
-    if (BodyView.onDoubleClick(x, y)) return;
-}
-
-function on_mouse_rbtn_up(x, y, mask) {
-    // Leave Shift + right-click to JSplitter everywhere for its panel settings.
-    if (utils.IsKeyPressed(0x10)) return false;
-    if (BodyView.onRightClick(x, y)) return true;
-    HeaderBar.openAppMenu(x, y);
-    return true;
-}
 
 let lastMouseX = 0;
 let lastMouseY = 0;
 
+function on_mouse_lbtn_down(x, y, mask) {
+    if (WaveformBar.onMouseDown(x, y)) return;
+    if (PlayerBar.onMouseDown(x, y)) return;
+    if (ZoetropeView.isOpen()) {
+        ZoetropeView.onMouseDown(x, y);
+        return;
+    }
+    if (Sidebar.onMouseDown(x, y)) return;
+    if (PlaylistView.onMouseDown(x, y)) return;
+}
+
+function on_mouse_lbtn_dblclk(x, y, mask) {
+    if (ZoetropeView.isOpen()) {
+        ZoetropeView.onDoubleClick(x, y);
+        return;
+    }
+    if (Sidebar.onDoubleClick(x, y)) return;
+    if (PlaylistView.onDoubleClick(x, y)) return;
+}
+
+function on_mouse_rbtn_up(x, y, mask) {
+    // Preserve Shift + right-click for JSplitter native configuration menu.
+    if (utils.IsKeyPressed(0x10)) return false;
+    if (!ZoetropeView.isOpen()) {
+        if (Sidebar.onRightClick(x, y)) return true;
+        if (PlaylistView.onRightClick(x, y)) return true;
+    }
+    openSettingsMenu(x, y);
+    return true;
+}
+
 function on_mouse_move(x, y, mask) {
     lastMouseX = x;
     lastMouseY = y;
-    const c1 = HeaderBar.onMouseMove(x, y);
-    const c2 = WaveformBar.onMouseMove(x, y);
-    const c3 = BodyView.onMouseMove(x, y);
-    BottomBar.onMouseMove(x, y);
+    const c1 = WaveformBar.onMouseMove(x, y);
+    const c2 = PlayerBar.onMouseMove(x, y);
+    let c3 = false;
+    if (ZoetropeView.isOpen()) {
+        c3 = ZoetropeView.onMouseMove(x, y);
+    } else {
+        const cs = Sidebar.onMouseMove(x, y);
+        const cp = PlaylistView.onMouseMove(x, y);
+        c3 = cs || cp;
+    }
     if (c1 || c2 || c3) window.Repaint();
 }
 
 function on_mouse_lbtn_up(x, y, mask) {
-    const c1 = HeaderBar.onMouseUp();
-    const c2 = WaveformBar.onMouseUp(x, y);
-    const c3 = BodyView.onMouseUp();
-    if (c1 || c2 || c3) window.Repaint();
+    const c1 = WaveformBar.onMouseUp(x, y);
+    const c2 = PlayerBar.onMouseUp();
+    const c3 = Sidebar.onMouseUp();
+    const c4 = PlaylistView.onMouseUp(x, y);
+    if (c1 || c2 || c3 || c4) window.Repaint();
 }
 
 function on_mouse_leave() {
-    HeaderBar.hoverId = null;
-    HeaderBar.updateTooltip("");
+    setTooltip("");
     WaveformBar.onMouseLeave();
-    BodyView.hoverLeftIdx = -1;
-    BodyView.hoverAlbumKey = null;
-    BodyView.hoverDrawerTrack = -1;
-    BodyView.hoverSort = null;
-    BodyView.hoverPlTab = -1;
-    PlaylistState.hoverIndex = -1;
+    PlayerBar.hoverId = null;
+    Sidebar.hoverTopBtn = null;
+    Sidebar.hoverRowIdx = -1;
+    Sidebar.hoverActionId = null;
+    Sidebar.hoverSettings = false;
+    PlaylistView.hoverTopId = null;
+    PlaylistView.hoverPlIdx = -1;
+    PlaylistView.hoverAction = null;
+    ZoetropeView.hoverBtnId = null;
+    ZoetropeView.hoverLyricIdx = -1;
+    ZoetropeView.hoverInFrame = false;
     window.Repaint();
 }
 
 function on_mouse_wheel(step) {
-    // Wheel events carry no coordinates, so reuse the last mouse position.
-    if (HeaderBar.onWheel(lastMouseX, lastMouseY, step)) {
+    if (PlayerBar.onWheel(lastMouseX, lastMouseY, step)) {
         window.Repaint();
         return;
     }
-    if (BodyView.onWheel(lastMouseX, lastMouseY, step)) {
+    if (ZoetropeView.isOpen()) {
+        if (ZoetropeView.onWheel(lastMouseX, lastMouseY, step)) window.Repaint();
+        return;
+    }
+    if (Sidebar.onWheel(lastMouseX, lastMouseY, step)) {
+        window.Repaint();
+        return;
+    }
+    if (PlaylistView.onWheel(lastMouseX, lastMouseY, step)) {
         window.Repaint();
         return;
     }
 }
 
-// ---------------------------------------------------------------------------
-// Keyboard, focus, and IME
-// ---------------------------------------------------------------------------
-
 function on_key_down(vkey) {
-    // Let the quick-search box consume keys first.
-    if (BottomBar.onKeyDown(vkey)) return;
-    // While editing search, never let Space fall through to playback.
-    if (BottomBar.active) return;
+    if (Sidebar.onKeyDown(vkey)) return;
+    if (Sidebar.searchOpen) return;
+    if (ZoetropeView.onKeyDown(vkey)) return;
     if (vkey === 0x20) { // Space
         fb.PlayOrPause();
         window.Repaint();
@@ -181,56 +324,51 @@ function on_key_down(vkey) {
 }
 
 function on_char(code) {
-    BottomBar.onChar(code);
+    Sidebar.onChar(code);
 }
 
 function on_ime_start() {
-    if (!BottomBar.active) return;
-    // Repaint only the bottom bar while IME composition text changes.
-    BottomBar.imeActive = true;
-    BottomBar.imeText = "";
-    BottomBar.imeCursor = 0;
-    window.RepaintRect(BottomBar.rect.x, BottomBar.rect.y, BottomBar.rect.w, BottomBar.rect.h);
+    if (!Sidebar.searchOpen) return;
+    Sidebar.imeActive = true;
+    Sidebar.imeText = "";
+    Sidebar.imeCursor = 0;
+    window.RepaintRect(Sidebar.rect.x, Sidebar.rect.y, Sidebar.rect.w, S(48));
 }
 
 function on_ime_update(text, cursor) {
-    if (!BottomBar.active) return;
-    BottomBar.imeActive = true;
-    BottomBar.imeText = text || "";
-    BottomBar.imeCursor = Math.max(0, Math.min(BottomBar.imeText.length, cursor || 0));
-    window.RepaintRect(BottomBar.rect.x, BottomBar.rect.y, BottomBar.rect.w, BottomBar.rect.h);
+    if (!Sidebar.searchOpen) return;
+    Sidebar.imeActive = true;
+    Sidebar.imeText = text || "";
+    Sidebar.imeCursor = Math.max(0, Math.min(Sidebar.imeText.length, cursor || 0));
+    window.RepaintRect(Sidebar.rect.x, Sidebar.rect.y, Sidebar.rect.w, S(48));
 }
 
 function on_ime_end() {
-    BottomBar.imeActive = false;
-    BottomBar.imeText = "";
-    BottomBar.imeCursor = 0;
-    window.RepaintRect(BottomBar.rect.x, BottomBar.rect.y, BottomBar.rect.w, BottomBar.rect.h);
+    Sidebar.imeActive = false;
+    Sidebar.imeText = "";
+    Sidebar.imeCursor = 0;
+    window.RepaintRect(Sidebar.rect.x, Sidebar.rect.y, Sidebar.rect.w, S(48));
 }
 
 function on_focus(isFocused) {
-    if (!isFocused && BottomBar.active) {
-        BottomBar.setFocus(false);
+    if (!isFocused && Sidebar.searchOpen && !Sidebar.searchText) {
+        Sidebar.closeSearch(false);
     }
 }
 
 // ---------------------------------------------------------------------------
-// Album art
+// Album Art & Playback Callbacks
 // ---------------------------------------------------------------------------
 
-// Receives the cover requested by ArtCache.get().
 function on_get_album_art_done(handle, art_id, image, image_path) {
     if (ArtCache.onDone(handle, art_id, image)) {
         window.Repaint();
     }
 }
 
-// ---------------------------------------------------------------------------
-// Playback
-// ---------------------------------------------------------------------------
-
 function on_playback_new_track(handle) {
-    HeaderBar.updateNowPlaying();
+    PlayerBar.updateNowPlaying();
+    ZoetropeView.syncTrack(handle, false);
     window.Repaint();
 }
 
@@ -243,35 +381,34 @@ function on_playback_pause(state) {
 }
 
 function on_playback_stop(reason) {
-    if (reason !== 2) { // A reason of 2 means another track is starting.
-        HeaderBar.updateNowPlaying();
+    if (reason !== 2) {
+        PlayerBar.updateNowPlaying();
+        ZoetropeView.syncTrack(null, true);
     }
     window.Repaint();
 }
 
 function on_playback_time(time) {
     WaveformBar.repaintOverlay();
+    ZoetropeView.onPlaybackTime();
 }
 
 function on_playback_seek(time) {
     WaveformBar.repaintOverlay();
+    ZoetropeView.lastActiveLyric = -1;
+    ZoetropeView.onPlaybackTime();
 }
 
-// These callbacks only affect controls in the header.
 function on_volume_change(val) {
-    window.RepaintRect(HeaderBar.ctrlRect.x, HeaderBar.ctrlRect.y, HeaderBar.ctrlRect.w, HeaderBar.ctrlRect.h);
+    window.RepaintRect(PlayerBar.rect.x, PlayerBar.rect.y, PlayerBar.rect.w, PlayerBar.rect.h);
 }
 
 function on_playback_order_changed(new_order_index) {
-    window.RepaintRect(HeaderBar.ctrlRect.x, HeaderBar.ctrlRect.y, HeaderBar.ctrlRect.w, HeaderBar.ctrlRect.h);
-}
-
-function on_playlist_stop_after_current_changed(state) {
-    window.RepaintRect(HeaderBar.ctrlRect.x, HeaderBar.ctrlRect.y, HeaderBar.ctrlRect.w, HeaderBar.ctrlRect.h);
+    window.RepaintRect(PlayerBar.rect.x, PlayerBar.rect.y, PlayerBar.rect.w, PlayerBar.rect.h);
 }
 
 // ---------------------------------------------------------------------------
-// Library and playlists
+// Library & Playlist Callbacks (debounced)
 // ---------------------------------------------------------------------------
 
 let libraryRebuildTimer = 0;
@@ -290,31 +427,19 @@ function schedulePlaylistRebuild() {
     if (playlistRebuildTimer) return;
     playlistRebuildTimer = setTimeout(() => {
         playlistRebuildTimer = 0;
-        PlaylistState.rebuild();
+        PlaylistView.rebuild();
         if (Library.usingPlaylistFallback) Library.rebuild();
         window.Repaint();
     }, 80);
 }
 
-function on_library_items_added(handle_list) {
-    scheduleLibraryRebuild();
-}
-
-function on_library_items_removed(handle_list) {
-    scheduleLibraryRebuild();
-}
-
-function on_library_items_changed(handle_list) {
-    scheduleLibraryRebuild();
-}
+function on_library_items_added(handle_list) { scheduleLibraryRebuild(); }
+function on_library_items_removed(handle_list) { scheduleLibraryRebuild(); }
+function on_library_items_changed(handle_list) { scheduleLibraryRebuild(); }
 
 function on_playlist_switch() {
-    PlaylistState.rebuild();
-    // The cover grid mirrors the active playlist when it is the data source.
-    if (Library.usingPlaylistFallback) Library.rebuild();
-    PlaylistState.selectedIndex = -1;
-    PlaylistState.hoverIndex = -1;
-    BodyView.rightScroll = 0;
+    PlaylistView.rebuild();
+    PlaylistView.scrollY = 0;
     window.Repaint();
 }
 
@@ -323,56 +448,43 @@ function on_playlists_changed() {
 }
 
 function on_playlist_items_added(playlistIndex) {
-    if (playlistIndex === plman.ActivePlaylist) {
-        schedulePlaylistRebuild();
-    }
+    if (playlistIndex === plman.ActivePlaylist) schedulePlaylistRebuild();
+    else if (Library.usingPlaylistFallback) scheduleLibraryRebuild();
 }
 
 function on_playlist_items_removed(playlistIndex, new_count) {
-    if (playlistIndex === plman.ActivePlaylist) {
-        schedulePlaylistRebuild();
-    }
+    if (playlistIndex === plman.ActivePlaylist) schedulePlaylistRebuild();
+    else if (Library.usingPlaylistFallback) scheduleLibraryRebuild();
 }
 
 function on_playlist_items_reordered(playlistIndex) {
-    if (playlistIndex === plman.ActivePlaylist) {
-        schedulePlaylistRebuild();
-    }
+    if (playlistIndex === plman.ActivePlaylist) schedulePlaylistRebuild();
 }
 
 function on_metadb_changed(handle_list, fromhook) {
-    // Refresh now-playing immediately; skip full library rebuilds for hook/stats-only updates.
-    HeaderBar.updateNowPlaying();
+    PlayerBar.updateNowPlaying();
     if (!fromhook) {
+        Lyrics.clear();
+        ZoetropeView.syncTrack(fb.GetNowPlaying(), true);
         scheduleLibraryRebuild();
         schedulePlaylistRebuild();
     } else {
-        window.RepaintRect(HeaderBar.rect.x, HeaderBar.rect.y, HeaderBar.rect.w, HeaderBar.rect.h);
+        window.RepaintRect(PlayerBar.rect.x, PlayerBar.rect.y, PlayerBar.rect.w, PlayerBar.rect.h);
     }
 }
 
 function on_playback_edited(handle) {
-    // Avoid rebuilding the entire library index on live stream/metadata edits.
-    HeaderBar.updateNowPlaying();
-    window.RepaintRect(HeaderBar.rect.x, HeaderBar.rect.y, HeaderBar.rect.w, HeaderBar.rect.h);
+    PlayerBar.updateNowPlaying();
+    window.RepaintRect(PlayerBar.rect.x, PlayerBar.rect.y, PlayerBar.rect.w, PlayerBar.rect.h);
 }
 
-// ---------------------------------------------------------------------------
-// Unload
-// ---------------------------------------------------------------------------
-
 function on_script_unload() {
-    if (libraryRebuildTimer) {
-        clearTimeout(libraryRebuildTimer);
-        libraryRebuildTimer = 0;
-    }
-    if (playlistRebuildTimer) {
-        clearTimeout(playlistRebuildTimer);
-        playlistRebuildTimer = 0;
-    }
+    if (libraryRebuildTimer) { clearTimeout(libraryRebuildTimer); libraryRebuildTimer = 0; }
+    if (playlistRebuildTimer) { clearTimeout(playlistRebuildTimer); playlistRebuildTimer = 0; }
+    Sidebar.stopCaret();
+    Sidebar.stopSearchTimer();
     WaveformBar.stopTimer();
     WaveformBar.stopHoverDelay();
     WaveformBar.stopAnimTimer();
-    BottomBar.stopSearchTimer();
-    BottomBar.stopCaret();
+    ZoetropeView.stopTimers();
 }

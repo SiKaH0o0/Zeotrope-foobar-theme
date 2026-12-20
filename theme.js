@@ -1,23 +1,19 @@
 ﻿"use strict";
 
 /**
- * Shared theme layer: palettes, DPI/user scaling, UI strings, fonts, and
- * vector icons.
- *
- * Geometry is expressed in logical 96-DPI pixels. S() rounds to screen pixels
- * while Sf() keeps fractional values; Theme.scale combines system DPI with the
- * user's zoom choice.
+ * Zeotrope theme layer: calm gallery palettes (light/dark), DPI & user zoom
+ * scaling, bilingual i18n (EN/ZH), font fallback, image fitting helpers, and
+ * pure vector GDI+ icons.
  */
 
-// GDI+ text format flags.
 const DT_LEFT = 0x00000000;
 const DT_CENTER = 0x00000001;
 const DT_RIGHT = 0x00000002;
 const DT_VCENTER = 0x00000004;
+const DT_WORDBREAK = 0x00000010;
 const DT_SINGLELINE = 0x00000020;
 const DT_NOPREFIX = 0x00000800;
 const DT_END_ELLIPSIS = 0x00008000;
-const DT_WORD_ELLIPSIS = 0x00040000;
 
 function RGBA(r, g, b, a) {
     return (((a === undefined ? 255 : a) & 0xFF) << 24) | ((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF);
@@ -28,277 +24,279 @@ function RGB(r, g, b) {
 }
 
 function withAlpha(col, a) {
-    return ((a & 0xFF) << 24) | (col & 0x00FFFFFF);
+    return ((Math.max(0, Math.min(255, Math.round(a))) & 0xFF) << 24) | (col & 0x00FFFFFF);
+}
+
+function lerpColor(c1, c2, t) {
+    const k = Math.max(0, Math.min(1, t));
+    const a1 = (c1 >>> 24) & 0xFF, r1 = (c1 >>> 16) & 0xFF, g1 = (c1 >>> 8) & 0xFF, b1 = c1 & 0xFF;
+    const a2 = (c2 >>> 24) & 0xFF, r2 = (c2 >>> 16) & 0xFF, g2 = (c2 >>> 8) & 0xFF, b2 = c2 & 0xFF;
+    return RGBA(
+        Math.round(r1 + (r2 - r1) * k),
+        Math.round(g1 + (g2 - g1) * k),
+        Math.round(b1 + (b2 - b1) * k),
+        Math.round(a1 + (a2 - a1) * k)
+    );
+}
+
+function easeOutCubic(t) {
+    const c = Math.max(0, Math.min(1, t));
+    return 1 - Math.pow(1 - c, 3);
 }
 
 // ---------------------------------------------------------------------------
-// Color palettes
+// Palettes (quiet, immersive gallery light + deep cinema dark)
 // ---------------------------------------------------------------------------
 
-// Both palettes intentionally share the same keys; Theme.c points to the active one.
 const THEMES = {
     light: {
         name: "light",
         bg: RGB(255, 255, 255),
-        bgSubtle: RGB(250, 250, 250),
-        bgHeader: RGB(255, 255, 255),
-        bgWave: RGB(252, 252, 252),
-        bgCard: RGB(255, 255, 255),
-        bgCardHover: RGB(253, 245, 236),
-        bgDrawer: RGB(248, 244, 239),
-        bgHover: RGB(245, 245, 245),
-        bgSelectedSoft: RGB(253, 238, 222),
-        bgActiveRow: RGB(232, 138, 46),
-        bgScrollbar: RGBA(0, 0, 0, 14),
-        bgScrollThumb: RGBA(0, 0, 0, 56),
-        bgScrollThumbHover: RGBA(232, 138, 46, 180),
-        border: RGB(234, 234, 234),
-        borderStrong: RGB(218, 218, 218),
-        divider: RGB(238, 238, 238),
+        bgSidebar: RGB(247, 246, 243),
+        bgPlayer: RGB(255, 255, 255),
+        bgHover: RGB(240, 238, 233),
+        bgRowHover: RGB(247, 246, 243),
+        bgSelectedSoft: RGB(252, 239, 224),
+        bgInput: RGB(236, 234, 228),
+        bgScrollThumb: RGBA(31, 31, 30, 48),
+        bgScrollThumbHover: RGBA(232, 138, 46, 170),
+        border: RGB(234, 232, 227),
+        borderStrong: RGB(214, 210, 203),
+        divider: RGB(236, 234, 229),
         accent: RGB(232, 138, 46),
         accentHover: RGB(214, 118, 28),
-        accentSoft: RGB(253, 239, 224),
-        accentText: RGB(216, 120, 28),
-        text: RGB(38, 38, 38),
-        textSecondary: RGB(112, 112, 112),
-        textMuted: RGB(160, 160, 160),
+        accentSoft: RGBA(232, 138, 46, 28),
+        accentText: RGB(212, 116, 26),
+        text: RGB(31, 31, 30),
+        textSecondary: RGB(118, 116, 112),
+        textMuted: RGB(164, 160, 153),
         textOnAccent: RGB(255, 255, 255),
-        textOnAccentSub: RGBA(255, 255, 255, 215),
-        waveBg: RGB(204, 204, 204),
+        playBtnBg: RGB(31, 31, 30),
+        playBtnFg: RGB(255, 255, 255),
+        playBtnHover: RGB(232, 138, 46),
+        heartActive: RGB(232, 93, 74),
+        waveBg: RGB(214, 212, 208),
         wavePlayed: RGB(232, 138, 46),
-        waveHover: RGBA(232, 138, 46, 110),
-        waveCenter: RGBA(0, 0, 0, 20),
-        starActive: RGB(118, 118, 118),
-        starActiveAccent: RGB(232, 138, 46),
-        starInactive: RGB(216, 216, 216),
-        bottomBg: RGB(224, 134, 44),
-        bottomBorder: RGB(208, 120, 34),
-        bottomText: RGB(255, 255, 255),
-        bottomTextDim: RGBA(255, 255, 255, 195),
-        bottomInputBg: RGBA(255, 255, 255, 34),
-        bottomInputFocus: RGBA(255, 255, 255, 58),
-        playCircleStroke: RGB(48, 48, 48),
-        iconMain: RGB(48, 48, 48),
-        iconMuted: RGB(130, 130, 130),
-        coverPlaceholderBg: RGB(238, 236, 233),
-        coverPlaceholderFg: RGB(180, 175, 168),
-        shadow: RGBA(0, 0, 0, 26),
-        imeUnderline: RGB(255, 255, 255)
+        folderBg: RGB(238, 232, 223),
+        folderFg: RGB(196, 134, 68),
+        coverPlaceholderBg: RGB(238, 236, 231),
+        coverPlaceholderFg: RGB(178, 173, 165),
+        iconMain: RGB(48, 48, 46),
+        iconMuted: RGB(138, 134, 128),
+        shadow: RGBA(0, 0, 0, 28),
+        shadowStrong: RGBA(0, 0, 0, 56),
+        zoetropeBg: RGB(244, 242, 238),
+        zoetropeScrim: RGBA(244, 242, 238, 206),
+        zoetropeGap: RGB(228, 224, 218),
+        zoetropeLyricActive: RGB(28, 28, 26),
+        zoetropeLyricDim: RGBA(64, 62, 58, 120),
+        zoetropeArrowBg: RGBA(255, 255, 255, 185),
+        imeUnderline: RGB(232, 138, 46)
     },
     dark: {
         name: "dark",
-        bg: RGB(24, 26, 29),
-        bgSubtle: RGB(28, 30, 34),
-        bgHeader: RGB(22, 24, 27),
-        bgWave: RGB(20, 22, 25),
-        bgCard: RGB(32, 35, 40),
-        bgCardHover: RGB(42, 46, 53),
-        bgDrawer: RGB(20, 28, 38),
-        bgHover: RGB(38, 41, 47),
-        bgSelectedSoft: RGB(54, 40, 28),
-        bgActiveRow: RGB(232, 138, 46),
-        bgScrollbar: RGBA(255, 255, 255, 10),
-        bgScrollThumb: RGBA(255, 255, 255, 48),
-        bgScrollThumbHover: RGBA(240, 147, 54, 200),
-        border: RGB(44, 48, 55),
-        borderStrong: RGB(60, 65, 74),
-        divider: RGB(40, 44, 50),
+        bg: RGB(22, 24, 28),
+        bgSidebar: RGB(17, 19, 22),
+        bgPlayer: RGB(16, 18, 21),
+        bgHover: RGB(32, 35, 41),
+        bgRowHover: RGB(29, 32, 38),
+        bgSelectedSoft: RGB(48, 36, 24),
+        bgInput: RGB(32, 35, 42),
+        bgScrollThumb: RGBA(255, 255, 255, 44),
+        bgScrollThumbHover: RGBA(240, 147, 54, 190),
+        border: RGB(38, 41, 48),
+        borderStrong: RGB(58, 62, 72),
+        divider: RGB(34, 37, 43),
         accent: RGB(240, 147, 54),
-        accentHover: RGB(250, 162, 72),
-        accentSoft: RGB(56, 40, 24),
-        accentText: RGB(246, 162, 78),
-        text: RGB(238, 240, 244),
-        textSecondary: RGB(156, 163, 175),
-        textMuted: RGB(107, 114, 128),
+        accentHover: RGB(250, 164, 76),
+        accentSoft: RGBA(240, 147, 54, 34),
+        accentText: RGB(246, 164, 82),
+        text: RGB(240, 241, 244),
+        textSecondary: RGB(150, 154, 164),
+        textMuted: RGB(99, 103, 114),
         textOnAccent: RGB(255, 255, 255),
-        textOnAccentSub: RGBA(255, 255, 255, 220),
-        waveBg: RGB(72, 78, 88),
+        playBtnBg: RGB(240, 241, 244),
+        playBtnFg: RGB(18, 20, 24),
+        playBtnHover: RGB(240, 147, 54),
+        heartActive: RGB(238, 102, 86),
+        waveBg: RGB(66, 71, 80),
         wavePlayed: RGB(240, 147, 54),
-        waveHover: RGBA(240, 147, 54, 120),
-        waveCenter: RGBA(255, 255, 255, 20),
-        starActive: RGB(240, 147, 54),
-        starActiveAccent: RGB(240, 147, 54),
-        starInactive: RGB(72, 77, 86),
-        bottomBg: RGB(18, 20, 23),
-        bottomBorder: RGB(44, 48, 55),
-        bottomText: RGB(235, 238, 242),
-        bottomTextDim: RGB(145, 152, 164),
-        bottomInputBg: RGB(34, 37, 43),
-        bottomInputFocus: RGB(44, 48, 56),
-        playCircleStroke: RGB(236, 238, 242),
-        iconMain: RGB(232, 235, 240),
-        iconMuted: RGB(140, 148, 160),
-        coverPlaceholderBg: RGB(38, 42, 48),
-        coverPlaceholderFg: RGB(90, 96, 108),
-        shadow: RGBA(0, 0, 0, 90),
+        folderBg: RGB(36, 33, 29),
+        folderFg: RGB(224, 146, 68),
+        coverPlaceholderBg: RGB(34, 37, 43),
+        coverPlaceholderFg: RGB(88, 94, 106),
+        iconMain: RGB(226, 229, 235),
+        iconMuted: RGB(130, 136, 148),
+        shadow: RGBA(0, 0, 0, 96),
+        shadowStrong: RGBA(0, 0, 0, 140),
+        zoetropeBg: RGB(12, 13, 16),
+        zoetropeScrim: RGBA(12, 13, 16, 198),
+        zoetropeGap: RGB(6, 7, 9),
+        zoetropeLyricActive: RGB(248, 249, 252),
+        zoetropeLyricDim: RGBA(210, 214, 224, 108),
+        zoetropeArrowBg: RGBA(24, 26, 32, 175),
         imeUnderline: RGB(240, 147, 54)
     }
 };
 
 // ---------------------------------------------------------------------------
-// UI strings
+// Bilingual i18n
 // ---------------------------------------------------------------------------
 
-// Both languages must keep the same keys; T() falls back to English.
 const I18N = {
     en: {
-        idleHint: "Double-click an album cover or track to play",
-        leftPlaylistArtists: "Playlist · Artists",
-        leftLibraryArtists: "Library · Artists",
-        allAlbums: "All Albums",
-        sortArtist: "Artist",
-        sortAlbum: "Album",
-        sortGenre: "Genre",
-        sortYear: "Year",
-        sortRating: "Rating",
-        noAlbums: "No albums found\nClick \"+ Import\" at bottom-left to add a music folder, or configure Media Library in Preferences",
-        playBtn: "▶ Play",
-        tracksUnit: "tracks",
-        playlistEmpty: "Playlist is empty",
-        ctxPlayAlbum: "Play Album Now",
-        ctxSendAlbum: "Append to Current Playlist",
-        ctxToggleDrawer: "Expand / Collapse Tracklist",
-        quickSearch: "Quick search  (Ctrl+F)",
-        btnImport: "+ Import",
-        btnSettings: "Settings",
-        menuAddFiles: "Add Files to Current Playlist...",
-        menuAddFolder: "Add Folder to Current Playlist...",
-        menuToDark: "Switch to Dark Theme (MusicBee Style)",
-        menuToLight: "Switch to Light Theme (AIMP Style)",
+        emptyLibrary: "Click ⚙ below to add music",
+        emptyPlaylist: "Playlist is empty",
+        searchPlaceholder: "Search...",
+        tracksCount: "tracks",
+        trackSingular: "track",
+        noLyrics: "No lyrics",
+        idleTitle: "Zeotrope",
+        menuAddFolder: "Add Folder...",
+        menuAddFiles: "Add Files...",
+        menuNewPlaylist: "New Playlist",
+        menuSwitchPlaylist: "Switch Playlist",
+        menuFavoritesToPlaylist: "Play Favorites",
+        menuToDark: "Dark Mode",
+        menuToLight: "Light Mode",
         menuSeekbar: "Seekbar Style",
-        seekMorph: "0. Thin Line + Hover Waveform (Default)",
-        seekSoundCloud: "1. SoundCloud Bars + Reflection",
-        seekAimp: "2. AIMP Mirrored Waveform",
-        seekCapsule: "3. MusicBee / Spotify Capsule Slider",
-        seekThin: "4. Ultra-Thin Dual-Color Line",
+        seekMorph: "Thin Line + Hover Waveform",
+        seekSoundCloud: "SoundCloud Bars",
+        seekAimp: "AIMP Mirrored Waveform",
+        seekCapsule: "Capsule Slider",
+        seekThin: "Ultra-Thin Line",
         menuZoom: "UI Scale",
         zoomCompact: "Compact (85%)",
         zoomDefault: "Auto DPI (100%)",
         zoomLarge: "Large (115%)",
         zoomXL: "Extra Large (130%)",
         menuLang: "Language / 语言",
-        menuRefresh: "Refresh Library Index",
+        menuRefresh: "Refresh Library",
         menuToggleToolbars: "Show / Hide Native Toolbars",
         menuToggleMainMenu: "Show / Hide Native Menu Bar",
         menuToggleStatusBar: "Show / Hide Native Status Bar",
         menuToggleStatusPane: "Show / Hide Native Status Pane",
         menuPrefs: "foobar2000 Preferences",
-        menuReload: "Reload Theme Script",
-        tipTheme: "Toggle Light / Dark Theme",
+        menuReload: "Reload Theme",
+        tipSearch: "Search library",
+        tipCollapse: "Collapse sidebar",
+        tipExpand: "Expand sidebar",
+        tipSettings: "Settings & Import",
+        tipTheme: "Toggle Light / Dark",
         tipMin: "Minimize",
         tipMax: "Maximize / Restore",
         tipClose: "Close",
         tipPlay: "Play / Pause",
-        tipStop: "Stop",
-        tipPrev: "Previous Track",
-        tipNext: "Next Track",
-        tipRepeat: "Cycle Repeat Mode",
-        tipShuffle: "Toggle Shuffle",
-        tipSac: "Stop After Current",
-        tipMute: "Mute / Unmute"
+        tipPrev: "Previous",
+        tipNext: "Next",
+        tipFav: "Favorite",
+        tipUnfav: "Remove Favorite",
+        tipReplacePlay: "Replace playlist & play",
+        tipAppend: "Append to playlist",
+        tipRemove: "Remove from playlist",
+        tipModeRepeatList: "Repeat playlist",
+        tipModeRepeatOne: "Repeat track",
+        tipModeShuffle: "Shuffle",
+        tipMute: "Mute / Unmute",
+        tipDetails: "Open Zoetrope view",
+        tipCloseDetails: "Back to playlist (Esc)"
     },
     zh: {
-        idleHint: "双击专辑封面或右侧曲目开始播放",
-        leftPlaylistArtists: "当前列表 · 歌手",
-        leftLibraryArtists: "媒体库 · 歌手",
-        allAlbums: "全部专辑",
-        sortArtist: "歌手",
-        sortAlbum: "专辑",
-        sortGenre: "流派",
-        sortYear: "年份",
-        sortRating: "评分",
-        noAlbums: "暂无专辑\n请点击左下角「+ 导入」添加音乐文件夹，或在偏好设置中配置媒体库",
-        playBtn: "▶ 播放",
-        tracksUnit: "首",
-        playlistEmpty: "播放列表为空",
-        ctxPlayAlbum: "立即播放整张专辑",
-        ctxSendAlbum: "添加到当前播放列表",
-        ctxToggleDrawer: "展开 / 收起曲目详情",
-        quickSearch: "快速搜索  (Ctrl+F)",
-        btnImport: "+ 导入",
-        btnSettings: "设置",
-        menuAddFiles: "添加音乐文件到当前播放列表...",
-        menuAddFolder: "添加音乐文件夹到当前播放列表...",
-        menuToDark: "切换到深色主题 (MusicBee 风)",
-        menuToLight: "切换到浅色主题 (AIMP 风)",
+        emptyLibrary: "点击左下角 ⚙ 导入音乐",
+        emptyPlaylist: "播放列表为空",
+        searchPlaceholder: "搜索...",
+        tracksCount: "首",
+        trackSingular: "首",
+        noLyrics: "暂无歌词",
+        idleTitle: "Zeotrope",
+        menuAddFolder: "导入文件夹...",
+        menuAddFiles: "导入单个文件...",
+        menuNewPlaylist: "新建播放列表",
+        menuSwitchPlaylist: "切换播放列表",
+        menuFavoritesToPlaylist: "播放我收藏的歌曲",
+        menuToDark: "深色模式",
+        menuToLight: "浅色模式",
         menuSeekbar: "进度条风格",
-        seekMorph: "0. 极简细线 + 悬停展开声波 (默认)",
-        seekSoundCloud: "1. SoundCloud 柱状波形 + 倒影",
-        seekAimp: "2. AIMP 经典通栏镜像波形",
-        seekCapsule: "3. MusicBee / Spotify 胶囊滑块",
-        seekThin: "4. 超薄极简双色进度线",
-        menuZoom: "界面缩放比例",
+        seekMorph: "细线 + 悬停展开声波",
+        seekSoundCloud: "SoundCloud 柱状波形",
+        seekAimp: "AIMP 镜像波形",
+        seekCapsule: "胶囊滑块",
+        seekThin: "超薄细线",
+        menuZoom: "界面缩放",
         zoomCompact: "紧凑 (85%)",
-        zoomDefault: "默认匹配系统 DPI (100%)",
+        zoomDefault: "自动 DPI (100%)",
         zoomLarge: "稍大 (115%)",
         zoomXL: "超大 (130%)",
         menuLang: "Language / 语言",
-        menuRefresh: "刷新媒体库索引",
-        menuToggleToolbars: "显示 / 隐藏原生工具栏 (Show toolbars)",
-        menuToggleMainMenu: "显示 / 隐藏原生菜单栏 (Main menu)",
-        menuToggleStatusBar: "显示 / 隐藏原生状态栏 (Show status bar)",
-        menuToggleStatusPane: "显示 / 隐藏原生状态面板 (Show status pane)",
-        menuPrefs: "foobar2000 偏好设置 (Preferences)",
-        menuReload: "重新加载主题脚本 (Reload)",
-        tipTheme: "切换浅色 / 深色主题",
+        menuRefresh: "刷新曲库",
+        menuToggleToolbars: "显示 / 隐藏原生工具栏",
+        menuToggleMainMenu: "显示 / 隐藏原生菜单栏",
+        menuToggleStatusBar: "显示 / 隐藏原生状态栏",
+        menuToggleStatusPane: "显示 / 隐藏原生状态面板",
+        menuPrefs: "foobar2000 偏好设置",
+        menuReload: "重新加载主题",
+        tipSearch: "搜索曲库",
+        tipCollapse: "收起侧栏",
+        tipExpand: "展开侧栏",
+        tipSettings: "设置与导入",
+        tipTheme: "切换浅色 / 深色",
         tipMin: "最小化",
         tipMax: "最大化 / 还原",
         tipClose: "关闭",
         tipPlay: "播放 / 暂停",
-        tipStop: "停止",
         tipPrev: "上一曲",
         tipNext: "下一曲",
-        tipRepeat: "切换循环模式",
-        tipShuffle: "切换随机播放",
-        tipSac: "当前曲目后停止",
-        tipMute: "静音 / 取消静音"
+        tipFav: "收藏",
+        tipUnfav: "取消收藏",
+        tipReplacePlay: "替换播放列表并播放",
+        tipAppend: "添加到当前播放列表",
+        tipRemove: "从播放列表移除",
+        tipModeRepeatList: "列表循环",
+        tipModeRepeatOne: "单曲循环",
+        tipModeShuffle: "列表随机",
+        tipMute: "静音 / 取消静音",
+        tipDetails: "打开走马灯详情页",
+        tipCloseDetails: "返回播放列表 (Esc)"
     }
 };
 
 // ---------------------------------------------------------------------------
-// Active theme state
+// Active Theme State & HiDPI Scaling
 // ---------------------------------------------------------------------------
 
-/** Active palette, language, and scale settings. */
 const Theme = {
     mode: "light",
-    lang: "en",
+    lang: "zh",
     c: THEMES.light,
     dpiScale: 1,
     userZoom: 1,
     scale: 1,
     fonts: {},
 
-    /** Restore persisted settings and build the initial fonts. */
     init() {
-        const saved = window.GetProperty("Zeotrope.ThemeMode", "light");
-        this.setMode(saved === "dark" ? "dark" : "light", false);
-        const savedLang = window.GetProperty("Zeotrope.Lang", "en");
-        this.lang = (savedLang === "zh") ? "zh" : "en";
+        const saved = window.GetProperty("Zeotrope.ThemeMode", "dark");
+        this.setMode(saved === "light" ? "light" : "dark", false);
+        const savedLang = window.GetProperty("Zeotrope.Lang", "zh");
+        this.lang = (savedLang === "en") ? "en" : "zh";
         this.dpiScale = (typeof window.DPI === "number" && window.DPI > 0) ? (window.DPI / 96) : 1;
         const z = parseFloat(window.GetProperty("Zeotrope.UserZoom", "1.0"));
         this.userZoom = (isFinite(z) && z >= 0.7 && z <= 2.0) ? z : 1.0;
         this.rebuildScale();
     },
 
-    /** Switch language, save it, and pick fonts for the new language. */
     setLang(lang) {
-        this.lang = (lang === "zh") ? "zh" : "en";
+        this.lang = (lang === "en") ? "en" : "zh";
         window.SetProperty("Zeotrope.Lang", this.lang);
         this.rebuildScale();
     },
 
-    /** Clamp and save the user zoom, then rebuild fonts. */
     setUserZoom(z) {
         this.userZoom = Math.max(0.7, Math.min(2.0, z));
         window.SetProperty("Zeotrope.UserZoom", String(this.userZoom));
         this.rebuildScale();
-        if (typeof updateWindowSizeLimits === "function") {
-            updateWindowSizeLimits();
-        }
+        if (typeof updateWindowSizeLimits === "function") updateWindowSizeLimits();
     },
 
-    /** Prefer a CJK-capable family for Chinese labels. */
     pickFontFamily() {
         if (this.lang === "zh") {
             try {
@@ -309,35 +307,31 @@ const Theme = {
         return "Segoe UI";
     },
 
-    /** Combine system DPI with user zoom and recreate all fonts. */
     rebuildScale() {
         this.scale = this.dpiScale * this.userZoom;
         const fam = this.pickFontFamily();
         const numFam = "Segoe UI";
         const fs = (px) => Math.max(9, Math.round(px * this.scale));
         this.fonts = {
-            titleXl: gdi.Font(fam, fs(18), 1),
-            titleLg: gdi.Font(fam, fs(15), 1),
-            titleMd: gdi.Font(fam, fs(13), 1),
-            body: gdi.Font(fam, fs(12), 0),
-            bodyBold: gdi.Font(fam, fs(12), 1),
-            small: gdi.Font(fam, fs(11), 0),
-            smallBold: gdi.Font(fam, fs(11), 1),
-            tiny: gdi.Font(numFam, fs(10), 0),
-            tinyBold: gdi.Font(numFam, fs(10), 1),
-            tab: gdi.Font(fam, fs(12), 0),
-            tabActive: gdi.Font(fam, fs(12), 1),
+            titleXl: gdi.Font(fam, fs(20), 1),
+            titleLg: gdi.Font(fam, fs(16), 1),
+            titleMd: gdi.Font(fam, fs(14), 1),
+            body: gdi.Font(fam, fs(13), 0),
+            bodyBold: gdi.Font(fam, fs(13), 1),
+            small: gdi.Font(fam, fs(12), 0),
+            smallBold: gdi.Font(fam, fs(12), 1),
+            tiny: gdi.Font(numFam, fs(10.5), 0),
+            tinyBold: gdi.Font(numFam, fs(10.5), 1),
+            lyric: gdi.Font(fam, fs(15), 0),
+            lyricActive: gdi.Font(fam, fs(18), 1),
             search: gdi.Font(fam, fs(12), 0)
         };
     },
 
-    /** Apply a palette, optionally saving it as the preference. */
     setMode(mode, save = true) {
         this.mode = mode === "dark" ? "dark" : "light";
         this.c = THEMES[this.mode];
-        if (save) {
-            window.SetProperty("Zeotrope.ThemeMode", this.mode);
-        }
+        if (save) window.SetProperty("Zeotrope.ThemeMode", this.mode);
     },
 
     toggle() {
@@ -345,88 +339,74 @@ const Theme = {
     }
 };
 
-/** Look up a UI string in the current language, falling back to English. */
 function T(key) {
-    const dict = I18N[Theme.lang] || I18N.en;
+    const dict = I18N[Theme.lang] || I18N.zh;
     return dict[key] !== undefined ? dict[key] : (I18N.en[key] || key);
 }
 
-/** Convert a logical 96-DPI value to rounded screen pixels. */
 function S(v) {
     return Math.round(v * Theme.scale);
 }
 
-/** Convert a logical 96-DPI value to fractional screen pixels. */
 function Sf(v) {
     return v * Theme.scale;
 }
 
 // ---------------------------------------------------------------------------
-// Vector icons
+// Crisp Anti-Aliased Vector Icons (no external assets)
 // ---------------------------------------------------------------------------
 
-// Drawn with GDI+ primitives so they stay sharp at any DPI.
 const Icons = {
     drawPlay(gr, cx, cy, r, col) {
         gr.SetSmoothingMode(4);
-        const ox = cx + r * 0.12;
-        const pts = [
+        const ox = cx + r * 0.14;
+        gr.FillPolygon(col, 0, [
             ox - r * 0.62, cy - r * 0.72,
-            ox + r * 0.78, cy,
+            ox + r * 0.76, cy,
             ox - r * 0.62, cy + r * 0.72
-        ];
-        gr.FillPolygon(col, 0, pts);
+        ]);
     },
 
     drawPause(gr, cx, cy, r, col) {
         gr.SetSmoothingMode(4);
-        const bw = Math.max(Sf(2.5), r * 0.36);
-        const bh = r * 1.32;
-        const gap = r * 0.24;
-        const rad = Sf(1.5);
+        const bw = Math.max(Sf(2.4), r * 0.34);
+        const bh = r * 1.28;
+        const gap = r * 0.22;
+        const rad = Sf(1.4);
         gr.FillRoundRect(cx - gap - bw, cy - bh / 2, bw, bh, rad, rad, col);
         gr.FillRoundRect(cx + gap, cy - bh / 2, bw, bh, rad, rad, col);
     },
 
-    drawStop(gr, cx, cy, r, col) {
-        gr.SetSmoothingMode(4);
-        const s = r * 1.2;
-        const rad = Sf(2);
-        gr.FillRoundRect(cx - s / 2, cy - s / 2, s, s, rad, rad, col);
-    },
-
     drawPrev(gr, cx, cy, r, col) {
         gr.SetSmoothingMode(4);
-        const bw = Math.max(Sf(2), r * 0.24);
-        const bh = r * 1.25;
-        gr.FillRoundRect(cx - r * 0.75, cy - bh / 2, bw, bh, Sf(1), Sf(1), col);
-        const pts = [
-            cx + r * 0.72, cy - r * 0.64,
-            cx - r * 0.42, cy,
-            cx + r * 0.72, cy + r * 0.64
-        ];
-        gr.FillPolygon(col, 0, pts);
+        const bw = Math.max(Sf(1.9), r * 0.24);
+        const bh = r * 1.22;
+        gr.FillRoundRect(cx - r * 0.74, cy - bh / 2, bw, bh, Sf(1), Sf(1), col);
+        gr.FillPolygon(col, 0, [
+            cx + r * 0.72, cy - r * 0.62,
+            cx - r * 0.40, cy,
+            cx + r * 0.72, cy + r * 0.62
+        ]);
     },
 
     drawNext(gr, cx, cy, r, col) {
         gr.SetSmoothingMode(4);
-        const bw = Math.max(Sf(2), r * 0.24);
-        const bh = r * 1.25;
-        gr.FillRoundRect(cx + r * 0.75 - bw, cy - bh / 2, bw, bh, Sf(1), Sf(1), col);
-        const pts = [
-            cx - r * 0.72, cy - r * 0.64,
-            cx + r * 0.42, cy,
-            cx - r * 0.72, cy + r * 0.64
-        ];
-        gr.FillPolygon(col, 0, pts);
+        const bw = Math.max(Sf(1.9), r * 0.24);
+        const bh = r * 1.22;
+        gr.FillRoundRect(cx + r * 0.74 - bw, cy - bh / 2, bw, bh, Sf(1), Sf(1), col);
+        gr.FillPolygon(col, 0, [
+            cx - r * 0.72, cy - r * 0.62,
+            cx + r * 0.40, cy,
+            cx - r * 0.72, cy + r * 0.62
+        ]);
     },
 
     drawShuffle(gr, cx, cy, r, col) {
         gr.SetSmoothingMode(4);
-        const w = r * 1.4;
-        const h = r * 0.9;
+        const w = r * 1.45;
+        const h = r * 0.92;
         const lw = Sf(1.6);
-        const ah = Sf(4);
+        const ah = Sf(3.6);
         gr.DrawLine(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, lw, col);
         gr.DrawLine(cx - w / 2, cy + h / 2, cx + w / 2, cy - h / 2, lw, col);
         gr.DrawLine(cx + w / 2 - ah, cy - h / 2, cx + w / 2, cy - h / 2, lw, col);
@@ -435,39 +415,121 @@ const Icons = {
         gr.DrawLine(cx + w / 2, cy + h / 2, cx + w / 2, cy + h / 2 - ah, lw, col);
     },
 
-    drawRepeat(gr, cx, cy, r, col) {
+    drawRepeat(gr, cx, cy, r, col, single) {
         gr.SetSmoothingMode(4);
         const w = r * 1.5;
-        const h = r * 0.95;
+        const h = r * 0.96;
         const rad = Sf(3);
         const lw = Sf(1.5);
-        const a = Sf(3);
+        const a = Sf(2.8);
         gr.DrawRoundRect(cx - w / 2, cy - h / 2, w, h, rad, rad, lw, col);
         gr.FillPolygon(col, 0, [
-            cx + w * 0.2, cy - h / 2 - a,
+            cx + w * 0.16, cy - h / 2 - a,
             cx + w * 0.48, cy - h / 2,
-            cx + w * 0.2, cy - h / 2 + a
+            cx + w * 0.16, cy - h / 2 + a
         ]);
+        if (single) {
+            gr.DrawLine(cx, cy - r * 0.25, cx, cy + r * 0.28, Sf(1.5), col);
+        }
+    },
+
+    drawHeart(gr, cx, cy, r, filled, col) {
+        gr.SetSmoothingMode(4);
+        // Smooth symmetric heart built from parametric points.
+        const pts = [];
+        const steps = 20;
+        for (let i = 0; i < steps; i++) {
+            const t = (Math.PI * 2 * i) / steps;
+            const px = 16 * Math.pow(Math.sin(t), 3);
+            const py = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+            pts.push(cx + (px / 17) * r);
+            pts.push(cy + ((py - 1.2) / 16) * r);
+        }
+        if (filled) {
+            gr.FillPolygon(col, 0, pts);
+        } else {
+            gr.DrawPolygon(col, Sf(1.5), pts);
+        }
+    },
+
+    drawReplacePlay(gr, cx, cy, r, col) {
+        // Minimal "replace playlist & play" glyph: triangle + two short queue bars.
+        gr.SetSmoothingMode(4);
+        const lw = Sf(1.5);
+        gr.FillPolygon(col, 0, [
+            cx - r * 0.85, cy - r * 0.55,
+            cx - r * 0.05, cy,
+            cx - r * 0.85, cy + r * 0.55
+        ]);
+        gr.DrawLine(cx + r * 0.15, cy - r * 0.45, cx + r * 0.9, cy - r * 0.45, lw, col);
+        gr.DrawLine(cx + r * 0.15, cy, cx + r * 0.9, cy, lw, col);
+        gr.DrawLine(cx + r * 0.15, cy + r * 0.45, cx + r * 0.72, cy + r * 0.45, lw, col);
+    },
+
+    drawFolder(gr, x, y, w, h, bgCol, fgCol) {
+        gr.SetSmoothingMode(4);
+        const rad = Sf(6);
+        gr.FillRoundRect(x, y, w, h, rad, rad, bgCol);
+        const fw = w * 0.54;
+        const fh = h * 0.38;
+        const fx = x + (w - fw) / 2;
+        const fy = y + (h - fh) / 2 + h * 0.04;
+        // Folder tab
+        gr.FillRoundRect(fx, fy - fh * 0.24, fw * 0.44, fh * 0.40, Sf(2), Sf(2), fgCol);
+        // Folder body
+        gr.FillRoundRect(fx, fy, fw, fh, Sf(2.5), Sf(2.5), fgCol);
+    },
+
+    drawSidebarToggle(gr, cx, cy, r, collapsed, col) {
+        gr.SetSmoothingMode(4);
+        const w = r * 1.9;
+        const h = r * 1.55;
+        const lw = Sf(1.5);
+        const x0 = cx - w / 2;
+        const y0 = cy - h / 2;
+        gr.DrawRoundRect(x0, y0, w, h, Sf(2.8), Sf(2.8), lw, col);
+        const splitX = x0 + w * 0.36;
+        gr.DrawLine(splitX, y0, splitX, y0 + h, lw, col);
+        if (!collapsed) {
+            gr.FillSolidRect(x0 + Sf(2), y0 + Sf(2), Math.max(Sf(2), splitX - x0 - Sf(3)), h - Sf(4), withAlpha(col, 65));
+        }
+    },
+
+    drawGear(gr, cx, cy, r, col) {
+        gr.SetSmoothingMode(4);
+        const lw = Sf(1.6);
+        gr.DrawEllipse(cx - r * 0.42, cy - r * 0.42, r * 0.84, r * 0.84, lw, col);
+        gr.DrawEllipse(cx - r * 0.72, cy - r * 0.72, r * 1.44, r * 1.44, Sf(1.1), withAlpha(col, 140));
+        for (let i = 0; i < 8; i++) {
+            const a = (Math.PI * 2 * i) / 8;
+            gr.DrawLine(
+                cx + Math.cos(a) * r * 0.66,
+                cy + Math.sin(a) * r * 0.66,
+                cx + Math.cos(a) * r * 0.98,
+                cy + Math.sin(a) * r * 0.98,
+                Sf(2.2),
+                col
+            );
+        }
     },
 
     drawVolume(gr, cx, cy, r, col, muted) {
         gr.SetSmoothingMode(4);
-        const lw = Sf(1.6);
-        const pts = [
-            cx - r * 0.8, cy - r * 0.35,
-            cx - r * 0.35, cy - r * 0.35,
-            cx + r * 0.12, cy - r * 0.78,
-            cx + r * 0.12, cy + r * 0.78,
-            cx - r * 0.35, cy + r * 0.35,
-            cx - r * 0.8, cy + r * 0.35
-        ];
-        gr.FillPolygon(col, 0, pts);
+        const lw = Sf(1.5);
+        gr.FillPolygon(col, 0, [
+            cx - r * 0.8, cy - r * 0.34,
+            cx - r * 0.35, cy - r * 0.34,
+            cx + r * 0.12, cy - r * 0.76,
+            cx + r * 0.12, cy + r * 0.76,
+            cx - r * 0.35, cy + r * 0.34,
+            cx - r * 0.8, cy + r * 0.34
+        ]);
         if (muted) {
-            gr.DrawLine(cx + r * 0.35, cy - r * 0.4, cx + r * 0.95, cy + r * 0.4, lw, col);
-            gr.DrawLine(cx + r * 0.95, cy - r * 0.4, cx + r * 0.35, cy + r * 0.4, lw, col);
+            gr.DrawLine(cx + r * 0.36, cy - r * 0.36, cx + r * 0.92, cy + r * 0.36, lw, col);
+            gr.DrawLine(cx + r * 0.92, cy - r * 0.36, cx + r * 0.36, cy + r * 0.36, lw, col);
         } else {
-            gr.DrawLine(cx + r * 0.4, cy - r * 0.38, cx + r * 0.4, cy + r * 0.38, lw, col);
-            gr.DrawLine(cx + r * 0.72, cy - r * 0.62, cx + r * 0.72, cy + r * 0.62, lw, col);
+            gr.DrawLine(cx + r * 0.42, cy - r * 0.35, cx + r * 0.42, cy + r * 0.35, lw, col);
+            gr.DrawLine(cx + r * 0.74, cy - r * 0.58, cx + r * 0.74, cy + r * 0.58, lw, col);
         }
     },
 
@@ -475,113 +537,83 @@ const Icons = {
         gr.SetSmoothingMode(4);
         if (isDark) {
             const ir = r * 0.45;
-            gr.DrawEllipse(cx - ir, cy - ir, ir * 2, ir * 2, Sf(1.6), col);
+            gr.DrawEllipse(cx - ir, cy - ir, ir * 2, ir * 2, Sf(1.5), col);
             for (let i = 0; i < 8; i++) {
                 const a = (Math.PI * 2 * i) / 8;
                 gr.DrawLine(
-                    cx + Math.cos(a) * (r * 0.68),
-                    cy + Math.sin(a) * (r * 0.68),
-                    cx + Math.cos(a) * (r * 0.96),
-                    cy + Math.sin(a) * (r * 0.96),
-                    Sf(1.5),
+                    cx + Math.cos(a) * r * 0.68,
+                    cy + Math.sin(a) * r * 0.68,
+                    cx + Math.cos(a) * r * 0.95,
+                    cy + Math.sin(a) * r * 0.95,
+                    Sf(1.4),
                     col
                 );
             }
         } else {
             const mr = r * 0.72;
             gr.FillEllipse(cx - mr, cy - mr, mr * 2, mr * 2, col);
-            gr.FillEllipse(cx - mr * 0.38, cy - mr * 1.02, mr * 1.72, mr * 1.72, cutBg !== undefined ? cutBg : Theme.c.bgHeader);
+            gr.FillEllipse(cx - mr * 0.38, cy - mr * 1.02, mr * 1.72, mr * 1.72, cutBg !== undefined ? cutBg : Theme.c.bg);
         }
     },
 
     drawSearch(gr, cx, cy, r, col) {
         gr.SetSmoothingMode(4);
         const cr = r * 0.56;
-        gr.DrawEllipse(cx - cr - Sf(1), cy - cr - Sf(1), cr * 2, cr * 2, Sf(1.6), col);
+        gr.DrawEllipse(cx - cr - Sf(0.8), cy - cr - Sf(0.8), cr * 2, cr * 2, Sf(1.6), col);
         gr.DrawLine(cx + cr * 0.6, cy + cr * 0.6, cx + r * 0.92, cy + r * 0.92, Sf(1.8), col);
     },
 
     drawPlus(gr, cx, cy, r, col) {
         gr.SetSmoothingMode(4);
-        gr.DrawLine(cx - r, cy, cx + r, cy, Sf(1.8), col);
-        gr.DrawLine(cx, cy - r, cx, cy + r, Sf(1.8), col);
+        gr.DrawLine(cx - r, cy, cx + r, cy, Sf(1.6), col);
+        gr.DrawLine(cx, cy - r, cx, cy + r, Sf(1.6), col);
     },
 
     drawClose(gr, cx, cy, r, col) {
         gr.SetSmoothingMode(4);
-        gr.DrawLine(cx - r, cy - r, cx + r, cy + r, Sf(1.6), col);
-        gr.DrawLine(cx + r, cy - r, cx - r, cy + r, Sf(1.6), col);
+        gr.DrawLine(cx - r, cy - r, cx + r, cy + r, Sf(1.5), col);
+        gr.DrawLine(cx + r, cy - r, cx - r, cy + r, Sf(1.5), col);
     },
 
-    drawMenu(gr, cx, cy, r, col) {
+    drawChevronLeft(gr, cx, cy, r, col) {
         gr.SetSmoothingMode(4);
-        const w = r * 1.4;
-        const lw = Sf(1.6);
-        gr.DrawLine(cx - w / 2, cy - r * 0.55, cx + w / 2, cy - r * 0.55, lw, col);
-        gr.DrawLine(cx - w / 2, cy, cx + w / 2, cy, lw, col);
-        gr.DrawLine(cx - w / 2, cy + r * 0.55, cx + w / 2, cy + r * 0.55, lw, col);
+        const lw = Sf(1.8);
+        gr.DrawLine(cx + r * 0.4, cy - r, cx - r * 0.45, cy, lw, col);
+        gr.DrawLine(cx - r * 0.45, cy, cx + r * 0.4, cy + r, lw, col);
     },
 
-    drawStar(gr, cx, cy, r, filled, col) {
+    drawChevronRight(gr, cx, cy, r, col) {
         gr.SetSmoothingMode(4);
-        const pts = [];
-        for (let i = 0; i < 10; i++) {
-            const rad = (i % 2 === 0) ? r : r * 0.44;
-            const ang = -Math.PI / 2 + (i * Math.PI) / 5;
-            pts.push(cx + Math.cos(ang) * rad);
-            pts.push(cy + Math.sin(ang) * rad);
-        }
-        if (filled) {
-            gr.FillPolygon(col, 0, pts);
-        } else {
-            const d = Sf(3);
-            gr.FillEllipse(cx - d / 2, cy - d / 2, d, d, col);
-        }
+        const lw = Sf(1.8);
+        gr.DrawLine(cx - r * 0.4, cy - r, cx + r * 0.45, cy, lw, col);
+        gr.DrawLine(cx + r * 0.45, cy, cx - r * 0.4, cy + r, lw, col);
     },
 
-    drawStars(gr, x, y, rating, maxStars, size, activeCol, inactiveCol) {
-        const gap = size * 2.25;
-        for (let i = 0; i < maxStars; i++) {
-            const filled = i < rating;
-            this.drawStar(gr, x + i * gap + size, y, size, filled, filled ? activeCol : inactiveCol);
-        }
-    },
-
-    drawDisc(gr, cx, cy, r, col) {
+    drawChevronDown(gr, cx, cy, r, col) {
         gr.SetSmoothingMode(4);
-        gr.DrawEllipse(cx - r, cy - r, r * 2, r * 2, Sf(1.8), col);
-        gr.FillEllipse(cx - r * 0.25, cy - r * 0.25, r * 0.5, r * 0.5, col);
+        const lw = Sf(1.8);
+        gr.DrawLine(cx - r, cy - r * 0.35, cx, cy + r * 0.48, lw, col);
+        gr.DrawLine(cx, cy + r * 0.48, cx + r, cy - r * 0.35, lw, col);
     },
 
-    drawChevron(gr, cx, cy, r, expanded, col) {
-        gr.SetSmoothingMode(4);
-        const lw = Sf(1.5);
-        if (expanded) {
-            gr.DrawLine(cx - r, cy - r * 0.4, cx, cy + r * 0.5, lw, col);
-            gr.DrawLine(cx, cy + r * 0.5, cx + r, cy - r * 0.4, lw, col);
-        } else {
-            gr.DrawLine(cx - r * 0.4, cy - r, cx + r * 0.5, cy, lw, col);
-            gr.DrawLine(cx + r * 0.5, cy, cx - r * 0.4, cy + r, lw, col);
-        }
-    },
-
-    drawCoverPlaceholder(gr, x, y, w, h) {
+    drawCoverPlaceholder(gr, x, y, w, h, radius) {
         const c = Theme.c;
-        gr.FillSolidRect(x, y, w, h, c.coverPlaceholderBg);
+        const rad = radius !== undefined ? radius : Sf(6);
+        gr.SetSmoothingMode(4);
+        gr.FillRoundRect(x, y, w, h, rad, rad, c.coverPlaceholderBg);
         const cx = x + w / 2;
         const cy = y + h / 2;
-        const r = Math.min(w, h) * 0.24;
-        gr.SetSmoothingMode(4);
-        gr.DrawEllipse(cx - r, cy - r, r * 2, r * 2, Sf(2), c.coverPlaceholderFg);
-        gr.DrawEllipse(cx - r * 0.32, cy - r * 0.32, r * 0.64, r * 0.64, Sf(1.6), c.coverPlaceholderFg);
+        const r = Math.min(w, h) * 0.28;
+        gr.DrawEllipse(cx - r, cy - r, r * 2, r * 2, Sf(Math.max(1.5, w * 0.025)), c.coverPlaceholderFg);
+        gr.DrawEllipse(cx - r * 0.30, cy - r * 0.30, r * 0.60, r * 0.60, Sf(Math.max(1.2, w * 0.02)), c.coverPlaceholderFg);
     }
 };
 
 // ---------------------------------------------------------------------------
-// Formatting and hit testing
+// Image Fitting, Formatting & Hit-Test Helpers
 // ---------------------------------------------------------------------------
 
-/** Draw an image centered inside a box using aspect-fill (cover crop) without stretching. */
+/** Aspect-fill draw (center-cropped, never stretched). */
 function drawCoverFit(gr, img, x, y, w, h) {
     if (!img || w <= 0 || h <= 0 || img.Width <= 0 || img.Height <= 0) return;
     const iw = img.Width;
@@ -600,7 +632,35 @@ function drawCoverFit(gr, img, x, y, w, h) {
     gr.DrawImage(img, x, y, w, h, sx, sy, sw, sh);
 }
 
-/** Format seconds as m:ss, or h:mm:ss for long tracks. */
+/** Aspect-contain draw centered inside a rectangle (preserves full cover art in Zoetrope frame). */
+function drawCoverContainRect(img, x, y, w, h) {
+    if (!img || w <= 0 || h <= 0 || img.Width <= 0 || img.Height <= 0) {
+        return { x, y, w, h };
+    }
+    const iw = img.Width;
+    const ih = img.Height;
+    const scale = Math.min(w / iw, h / ih);
+    const dw = Math.round(iw * scale);
+    const dh = Math.round(ih * scale);
+    return {
+        x: x + Math.round((w - dw) / 2),
+        y: y + Math.round((h - dh) / 2),
+        w: dw,
+        h: dh
+    };
+}
+
+function drawScrollbar(gr, rightX, topY, height, scroll, maxScroll) {
+    if (maxScroll <= 0 || height < S(24)) return;
+    const barW = Math.max(3, S(4));
+    const bx = rightX - barW - S(3);
+    const ratio = height / (height + maxScroll);
+    const thumbH = Math.max(S(24), Math.round(height * ratio));
+    const thumbY = topY + Math.round((scroll / maxScroll) * (height - thumbH));
+    gr.SetSmoothingMode(4);
+    gr.FillRoundRect(bx, thumbY, barW, thumbH, barW / 2, barW / 2, Theme.c.bgScrollThumb);
+}
+
 function formatTime(sec) {
     if (!isFinite(sec) || sec < 0) sec = 0;
     const total = Math.floor(sec);
@@ -615,15 +675,11 @@ function formatTime(sec) {
     return `${m}:${ss}`;
 }
 
-/** Format a byte count for display; invalid or empty values yield an empty string. */
-function formatBytes(bytes) {
-    if (!isFinite(bytes) || bytes <= 0) return "";
-    if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(2) + " GB";
-    if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + " MB";
-    return Math.round(bytes / 1024) + " KB";
-}
-
-/** Test a point against an { x, y, w, h } rectangle. */
 function pointInRect(x, y, r) {
     return r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+}
+
+function trackKeyOf(handle) {
+    if (!handle) return "";
+    return handle.RawPath + "|" + handle.SubSong;
 }
