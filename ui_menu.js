@@ -27,9 +27,38 @@ const ContextMenu = {
     // Active floating submenu (max depth 1)
     sub: null, // { parentIdx, items, x, y, w, h, rowRects, hoverIdx, openProgress }
 
-    openProgress: 0,
+    openProgress: 1,
     animTimer: 0,
     animLastMs: 0,
+    _lastSubRect: null,
+
+    repaintRect(x, y, w, h) {
+        const padX = S(10);
+        const padTop = S(6);
+        const padBot = S(14);
+        const rx = Math.max(0, Math.floor(x - padX));
+        const ry = Math.max(0, Math.floor(y - padTop));
+        const rr = Math.min(window.Width, Math.ceil(x + w + padX));
+        const rb = Math.min(window.Height, Math.ceil(y + h + padBot));
+        if (rr > rx && rb > ry) {
+            window.RepaintRect(rx, ry, rr - rx, rb - ry);
+        }
+    },
+
+    repaintPanel(panel) {
+        if (!panel || panel.w <= 0 || panel.h <= 0) return;
+        this.repaintRect(panel.x, panel.y, panel.w, panel.h);
+    },
+
+    repaintActive() {
+        if (this._lastSubRect) {
+            const sr = this._lastSubRect;
+            this._lastSubRect = null;
+            this.repaintRect(sr.x, sr.y, sr.w, sr.h);
+        }
+        if (this.active) this.repaintPanel(this);
+        if (this.sub) this.repaintPanel(this.sub);
+    },
 
     estimateTextWidth(str, bold) {
         const s = String(str || "");
@@ -79,12 +108,19 @@ const ContextMenu = {
     open(x, y, items, opts) {
         if (!Array.isArray(items) || items.length === 0) return;
         const o = opts || {};
+        // If replacing an existing menu, clear its old dirty region without full-window repaint.
+        if (this.active) {
+            this.repaintPanel(this);
+            if (this.sub) this.repaintPanel(this.sub);
+        }
         this.items = items;
         this.active = true;
         this.hoverIdx = -1;
         this.sub = null;
-        this.openProgress = 0;
+        this._lastSubRect = null;
+        this.openProgress = 1; // Render fully visible on frame 0 (no invisible stall / GDI+ timer stutter).
         this.anchorBottom = !!o.anchorBottom;
+        this.stopAnim();
 
         const m = this.measurePanel(items, o.minW);
         this.w = m.w;
@@ -97,17 +133,22 @@ const ContextMenu = {
         this.x = Math.max(margin, Math.min(window.Width - this.w - margin, Math.round(rawX)));
         this.y = Math.max(margin, Math.min(window.Height - this.h - margin, Math.round(rawY)));
 
-        this.startAnim();
-        window.Repaint();
+        this.repaintPanel(this);
     },
 
     openSubmenu(parentRow) {
         const items = parentRow.item.submenu;
         if (!Array.isArray(items) || items.length === 0) {
-            this.sub = null;
+            if (this.sub) {
+                this._lastSubRect = { x: this.sub.x, y: this.sub.y, w: this.sub.w, h: this.sub.h };
+                this.sub = null;
+            }
             return;
         }
         if (this.sub && this.sub.parentIdx === parentRow.idx) return;
+        if (this.sub) {
+            this._lastSubRect = { x: this.sub.x, y: this.sub.y, w: this.sub.w, h: this.sub.h };
+        }
 
         const m = this.measurePanel(items, 188);
         const margin = S(8);
@@ -131,20 +172,23 @@ const ContextMenu = {
             hasIcons: m.hasAnyIconOrCheck,
             rowRects: [],
             hoverIdx: -1,
-            openProgress: 0
+            openProgress: 1
         };
-        this.startAnim();
     },
 
     close() {
         if (!this.active) return;
+        const oldMain = { x: this.x, y: this.y, w: this.w, h: this.h };
+        const oldSub = this.sub ? { x: this.sub.x, y: this.sub.y, w: this.sub.w, h: this.sub.h } : null;
         this.active = false;
         this.items = [];
         this.rowRects = [];
         this.hoverIdx = -1;
         this.sub = null;
+        this._lastSubRect = null;
         this.stopAnim();
-        window.Repaint();
+        this.repaintRect(oldMain.x, oldMain.y, oldMain.w, oldMain.h);
+        if (oldSub) this.repaintRect(oldSub.x, oldSub.y, oldSub.w, oldSub.h);
     },
 
     stopAnim() {
@@ -155,24 +199,7 @@ const ContextMenu = {
     },
 
     startAnim() {
-        if (this.animTimer) return;
-        this.animLastMs = performance.now();
-        this.animTimer = setInterval(() => {
-            const now = performance.now();
-            const dt = Math.max(0, Math.min(60, now - (this.animLastMs || now)));
-            this.animLastMs = now;
-            let running = false;
-            if (this.openProgress < 1) {
-                this.openProgress = Math.min(1, this.openProgress + dt / 140);
-                running = true;
-            }
-            if (this.sub && this.sub.openProgress < 1) {
-                this.sub.openProgress = Math.min(1, this.sub.openProgress + dt / 110);
-                running = true;
-            }
-            window.Repaint();
-            if (!running) this.stopAnim();
-        }, 16);
+        // Menus open synchronously at full opacity on frame 0 to avoid GDI+ fade-in stutter.
     },
 
     drawIcon(gr, name, cx, cy, col) {
@@ -383,6 +410,7 @@ const ContextMenu = {
                 changed = true;
             }
         } else if (this.sub && x >= this.x && x <= this.x + this.w) {
+            this._lastSubRect = { x: this.sub.x, y: this.sub.y, w: this.sub.w, h: this.sub.h };
             this.sub = null;
             changed = true;
         }
@@ -409,7 +437,7 @@ const ContextMenu = {
                 if (r.item.disabled) return true;
                 if (r.item.submenu) {
                     this.openSubmenu(r);
-                    window.Repaint();
+                    this.repaintActive();
                     return true;
                 }
                 const fn = r.item.onClick;
@@ -426,8 +454,9 @@ const ContextMenu = {
         if (!this.active) return false;
         if (vkey === 0x1B) {
             if (this.sub) {
+                this._lastSubRect = { x: this.sub.x, y: this.sub.y, w: this.sub.w, h: this.sub.h };
                 this.sub = null;
-                window.Repaint();
+                this.repaintActive();
             } else {
                 this.close();
             }

@@ -418,7 +418,7 @@ function on_mouse_move(x, y, mask) {
     gTooltipUpdated = false;
 
     if (ContextMenu.active) {
-        if (ContextMenu.onMouseMove(x, y)) window.Repaint();
+        if (ContextMenu.onMouseMove(x, y)) ContextMenu.repaintActive();
         return;
     }
 
