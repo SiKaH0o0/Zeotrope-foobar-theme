@@ -74,7 +74,7 @@ Zeotrope 是一个 foobar2000 v2 主题，整个界面都画在一个 `foo_uie_j
 
 ```powershell
 # 在 profile 的 themes 目录里执行
-git clone https://github.com/SiKaH0o0/Zeotrope-foobar-theme.git Zeotrope
+git clone https://github.com/meelo-shi/Zeotrope-foobar-theme.git Zeotrope
 ```
 
 ### 3. 在 foobar2000 里加载

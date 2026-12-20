@@ -74,7 +74,7 @@ There are five seekbar styles; pick one from the `≡` menu at the bottom left. 
 
 ```powershell
 # Run from your profile's themes folder
-git clone https://github.com/SiKaH0o0/Zeotrope-foobar-theme.git Zeotrope
+git clone https://github.com/meelo-shi/Zeotrope-foobar-theme.git Zeotrope
 ```
 
 ### 3. Load it in foobar2000
