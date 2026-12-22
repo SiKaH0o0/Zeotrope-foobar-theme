@@ -541,6 +541,29 @@ const Library = {
         this.rebuild(false);
     },
 
+    /**
+     * In empty-library fallback mode, drop explicitly removed keys from fallbackPool
+     * only if they no longer exist in any remaining playlist (never called on replacePlaylist).
+     */
+    pruneFallbackMissing(removedKeys) {
+        if (!this.usingPlaylistFallback || !removedKeys || removedKeys.length === 0) return;
+        const stillPresent = new Set();
+        for (let p = 0; p < plman.PlaylistCount; p++) {
+            let items = null;
+            try { items = plman.GetPlaylistItems(p); } catch (e) { continue; }
+            for (let i = 0; i < items.Count; i++) {
+                stillPresent.add(trackKeyOf(items[i]));
+            }
+        }
+        let changed = false;
+        for (const k of removedKeys) {
+            if (k && !stillPresent.has(k) && this.fallbackPool.delete(k)) {
+                changed = true;
+            }
+        }
+        if (changed) this.rebuild(false);
+    },
+
     collectHandles(forceFresh) {
         this.usingPlaylistFallback = false;
         let lib = null;
@@ -653,18 +676,12 @@ const Library = {
     },
 
     updatePlayingDir(handle) {
-        const nextDir = handle ? extractDirAndName(handle).dir : "";
-        if (nextDir !== this.playingDir) {
-            this.playingDir = nextDir;
-            // Clear manual collapse override on the newly playing folder so it always expands cleanly.
-            if (nextDir) this.expandedOverrides.delete(nextDir);
-        }
+        this.playingDir = handle ? extractDirAndName(handle).dir : "";
     },
 
     isFolderExpanded(dir) {
         if (this.searchQuery && this.searchQuery.trim().length > 0) return true;
-        if (this.expandedOverrides.has(dir)) return this.expandedOverrides.get(dir);
-        return dir === this.playingDir;
+        return !!this.expandedOverrides.get(dir);
     },
 
     toggleFolderExpanded(dir) {

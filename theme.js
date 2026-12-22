@@ -157,7 +157,7 @@ const THEMES = {
 
 const I18N = {
     en: {
-        emptyLibrary: "Click ⚙ at top-right to add music",
+        emptyLibrary: "Right-click blank area to add music",
         emptySearch: "No matching results",
         favCollection: "Favorites",
         emptyFavorites: "Heart tracks or folders to pin them here",
@@ -170,8 +170,6 @@ const I18N = {
         menuAddFolder: "Add Folder...",
         menuAddFiles: "Add Files...",
         menuNewPlaylist: "New Playlist",
-        menuSwitchPlaylist: "Switch Playlist",
-        menuFavoritesToPlaylist: "Play Favorites",
         plRename: "Rename",
         plRenamePrompt: "Enter playlist name:",
         plDelete: "Delete playlist",
@@ -229,8 +227,7 @@ const I18N = {
         tipSearch: "Search library",
         tipCollapse: "Collapse sidebar",
         tipExpand: "Expand sidebar",
-        tipSettings: "Settings & Import",
-        tipTheme: "Toggle Light / Dark",
+        tipSettings: "Settings",
         tipMin: "Minimize",
         tipMax: "Maximize / Restore",
         tipClose: "Close",
@@ -256,7 +253,7 @@ const I18N = {
         tipCloseDetails: "Back to playlist (Esc)"
     },
     zh: {
-        emptyLibrary: "点击右上角 ⚙ 导入音乐",
+        emptyLibrary: "右键空白处导入音乐",
         emptySearch: "无匹配结果",
         favCollection: "我喜欢的",
         emptyFavorites: "给歌曲或文件夹点爱心即可置顶到这里",
@@ -269,8 +266,6 @@ const I18N = {
         menuAddFolder: "导入文件夹...",
         menuAddFiles: "导入单个文件...",
         menuNewPlaylist: "新建播放列表",
-        menuSwitchPlaylist: "切换播放列表",
-        menuFavoritesToPlaylist: "播放我收藏的歌曲",
         plRename: "重命名",
         plRenamePrompt: "请输入新的播放列表名称：",
         plDelete: "删除播放列表",
@@ -328,8 +323,7 @@ const I18N = {
         tipSearch: "搜索曲库",
         tipCollapse: "收起侧栏",
         tipExpand: "展开侧栏",
-        tipSettings: "设置与导入",
-        tipTheme: "切换浅色 / 深色",
+        tipSettings: "设置",
         tipMin: "最小化",
         tipMax: "最大化 / 还原",
         tipClose: "关闭",
@@ -1010,7 +1004,7 @@ const Icons = {
         const c = Theme.c;
         const rad = radius !== undefined ? radius : Sf(6);
         gr.SetSmoothingMode(4);
-        gr.FillRoundRect(x, y, w, h, rad, rad, c.coverPlaceholderBg);
+        safeFillRoundRect(gr, x, y, w, h, rad, rad, c.coverPlaceholderBg);
         const cx = x + w / 2;
         const cy = y + h / 2;
         const r = Math.min(w, h) * 0.28;

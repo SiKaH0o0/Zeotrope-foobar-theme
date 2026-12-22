@@ -404,6 +404,26 @@ const ContextMenu = {
         return x >= hx && x <= hx + hw && y >= hy && y <= hy + hh;
     },
 
+    getHoveredIndexAt(panel, x, y) {
+        const padY = S(5);
+        const itemH = S(34);
+        const sepH = S(7);
+        const viewTop = panel.y + padY;
+        const viewBot = panel.y + panel.h - padY;
+        const scrollReserve = (panel.maxScroll || 0) > 0 ? S(6) : 0;
+        if (x < panel.x || x > panel.x + panel.w - scrollReserve || y < viewTop || y > viewBot) return -1;
+        let cy = viewTop - (panel.scrollY || 0);
+        for (let i = 0; i < panel.items.length; i++) {
+            const it = panel.items[i];
+            const h = it.separator ? sepH : itemH;
+            if (!it.separator && y >= cy && y <= cy + h) {
+                return it.disabled ? -1 : i;
+            }
+            cy += h;
+        }
+        return -1;
+    },
+
     onWheel(x, y, step) {
         if (!this.active) return false;
         const target = (this.sub && x >= this.sub.x && x <= this.sub.x + this.sub.w && y >= this.sub.y && y <= this.sub.y + this.sub.h)
@@ -415,7 +435,9 @@ const ContextMenu = {
                 this._lastSubRect = { x: this.sub.x, y: this.sub.y, w: this.sub.w, h: this.sub.h };
                 this.sub = null;
             }
-            this.onMouseMove(x, y);
+            // Recompute hover straight from scrolled item geometry instead of stale rowRects,
+            // and never auto-reopen a submenu on wheel scroll.
+            target.hoverIdx = this.getHoveredIndexAt(target, x, y);
             return true;
         }
         // Swallow wheel events while a menu is open so underlying playlist/Zoetrope never scroll or skip tracks.

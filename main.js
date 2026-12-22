@@ -12,7 +12,7 @@
  */
 
 window.DefineScript("Zeotrope", {
-    author: "Jeluid",
+    author: "meelo-shi",
     version: "2.1.0",
     features: { grab_focus: true, drag_n_drop: false }
 });
@@ -327,7 +327,22 @@ function openSettingsMenu(x, y, opts) {
     ];
 
     tagMenuItem = { label: T("menuTrackTags"), icon: "tag", badge: tagBadgeText(), submenu: tagSub };
+    const isDark = (Theme.mode === "dark");
     const items = [
+        {
+            label: T("menuDarkMode"),
+            icon: isDark ? "sun" : "moon",
+            toggle: isDark,
+            keepOpen: true,
+            onClick: (item) => {
+                Theme.toggle();
+                const nowDark = (Theme.mode === "dark");
+                item.toggle = nowDark;
+                item.icon = nowDark ? "sun" : "moon";
+                ContextMenu.repaintActive();
+                window.Repaint();
+            }
+        },
         {
             label: T("menuWaveform"),
             icon: "wave",
@@ -493,6 +508,10 @@ function on_mouse_lbtn_dblclk(x, y, mask) {
         Sidebar.onMouseDown(x, y);
         return;
     }
+    // Ignore rapid double-clicks on playlist tab close buttons so one fast click never deletes two playlists.
+    if (PlaylistView.topButtons.some(b => b.id.indexOf("pl_close_") === 0 && pointInRect(x, y, b))) {
+        return;
+    }
     if (PlaylistView.topButtons.some(b => pointInRect(x, y, b)) ||
         PlaylistView.rows.some(r =>
             PlaylistView.hoverPlIdx === r.plIdx &&
@@ -576,6 +595,8 @@ function on_mouse_leave() {
         PlaylistView.hoverTopId = null;
         PlaylistView.hoverPlIdx = -1;
         PlaylistView.hoverAction = null;
+        Sidebar.resizeCursorActive = false;
+        window.SetCursor(32512);
     }
     ZoetropeView.hoverBtnId = null;
     ZoetropeView.hoverLyricIdx = -1;

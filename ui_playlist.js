@@ -67,6 +67,7 @@ const PlaylistView = {
             next = true;
         }
         this.saveTags();
+        this.rebuild();
         window.Repaint();
         return next;
     },
@@ -74,6 +75,7 @@ const PlaylistView = {
     setAllTags(keys) {
         this.enabledTags = new Set((keys || []).filter(k => this.TAG_KEYS.indexOf(k) !== -1));
         this.saveTags();
+        this.rebuild();
         window.Repaint();
     },
 
@@ -218,31 +220,58 @@ const PlaylistView = {
         const count = handles.Count;
         if (count === 0) return;
 
+        const needCodec = this.isTagEnabled("codec");
+        const needSR = this.isTagEnabled("sampleRate");
+        const needBits = this.isTagEnabled("bits");
+        const needBR = this.isTagEnabled("bitrate");
+        const needCh = this.isTagEnabled("channels");
+        const needEnc = this.isTagEnabled("encoding");
+        const needSize = this.isTagEnabled("fileSize");
+        const needYear = this.isTagEnabled("year");
+        const needGenre = this.isTagEnabled("genre");
+
         const titles = TF.title.EvalWithMetadbs(handles);
         const artists = TF.artist.EvalWithMetadbs(handles);
         const albums = TF.album ? TF.album.EvalWithMetadbs(handles) : [];
-        const codecs = TF.codec ? TF.codec.EvalWithMetadbs(handles) : [];
-        const sampleRates = TF.sampleRate ? TF.sampleRate.EvalWithMetadbs(handles) : [];
-        const bitsArr = TF.bits ? TF.bits.EvalWithMetadbs(handles) : [];
-        const bitrates = TF.bitrate ? TF.bitrate.EvalWithMetadbs(handles) : [];
-        const channelsArr = TF.channels ? TF.channels.EvalWithMetadbs(handles) : [];
-        const encodings = TF.encoding ? TF.encoding.EvalWithMetadbs(handles) : [];
-        const profiles = TF.codecProfile ? TF.codecProfile.EvalWithMetadbs(handles) : [];
-        const fileSizes = TF.fileSize ? TF.fileSize.EvalWithMetadbs(handles) : [];
-        const years = TF.year ? TF.year.EvalWithMetadbs(handles) : [];
-        const genres = TF.genre ? TF.genre.EvalWithMetadbs(handles) : [];
+        const codecs = (needCodec && TF.codec) ? TF.codec.EvalWithMetadbs(handles) : [];
+        const sampleRates = (needSR && TF.sampleRate) ? TF.sampleRate.EvalWithMetadbs(handles) : [];
+        const bitsArr = (needBits && TF.bits) ? TF.bits.EvalWithMetadbs(handles) : [];
+        const bitrates = (needBR && TF.bitrate) ? TF.bitrate.EvalWithMetadbs(handles) : [];
+        const channelsArr = (needCh && TF.channels) ? TF.channels.EvalWithMetadbs(handles) : [];
+        const encodings = (needEnc && TF.encoding) ? TF.encoding.EvalWithMetadbs(handles) : [];
+        const profiles = (needEnc && TF.codecProfile) ? TF.codecProfile.EvalWithMetadbs(handles) : [];
+        const fileSizes = (needSize && TF.fileSize) ? TF.fileSize.EvalWithMetadbs(handles) : [];
+        const years = (needYear && TF.year) ? TF.year.EvalWithMetadbs(handles) : [];
+        const genres = (needGenre && TF.genre) ? TF.genre.EvalWithMetadbs(handles) : [];
+
+        const codecAliases = {
+            "MPEG-4 AAC": "AAC",
+            "AAC-LC": "AAC",
+            "HE-AAC": "AAC",
+            "MONKEY'S AUDIO": "APE",
+            "WAVPACK": "WV",
+            "VORBIS": "OGG",
+            "MUSEPACK": "MPC",
+            "SHORTEN": "SHN",
+            "TRUE AUDIO": "TTA",
+            "WINDOWS MEDIA AUDIO": "WMA",
+            "WMA LOSSLESS": "WMA",
+            "WMA PRO": "WMA"
+        };
 
         for (let i = 0; i < count; i++) {
             const h = handles[i];
             const pathStr = h.Path || h.RawPath || "";
             const fallback = pathStr.replace(/^.*[\\\/]/, "").replace(/\.[^.]+$/, "");
-            let codec = (codecs[i] || "").trim().toUpperCase();
-            if (!codec || codec === "PCM") {
-                const m = pathStr.match(/\.([a-z0-9]{2,5})$/i);
-                if (m) codec = m[1].toUpperCase();
+            let codec = "";
+            if (needCodec) {
+                codec = (codecs[i] || "").trim().toUpperCase();
+                if (!codec || codec === "PCM") {
+                    const m = pathStr.match(/\.([a-z0-9]{2,5})$/i);
+                    if (m) codec = m[1].toUpperCase();
+                }
+                if (codecAliases[codec]) codec = codecAliases[codec];
             }
-            if (codec === "MPEG-4 AAC") codec = "AAC";
-            else if (codec.length > 6) codec = codec.slice(0, 6);
 
             const bits = parseInt(bitsArr[i], 10) || 0;
             const bitStr = bits > 0 ? `${bits}bit` : "";
@@ -317,7 +346,6 @@ const PlaylistView = {
         const maxX = closeX - wbW;
         const minX = maxX - wbW;
         const gearX = minX - wbW - S(6);
-        const themeX = gearX - wbW;
 
         // Register Win11 Snap Layouts maximize button area
         if (!this.maxArea || this.maxArea.x !== maxX || this.maxArea.y !== y ||
@@ -330,17 +358,10 @@ const PlaylistView = {
             } catch (e) {}
         }
 
-        buttons.push({ id: "theme", x: themeX, y, w: wbW, h: wbH, tip: T("tipTheme") });
         buttons.push({ id: "settings", x: gearX, y, w: wbW, h: wbH, tip: T("tipSettings") });
         buttons.push({ id: "win_min", x: minX, y, w: wbW, h: wbH, tip: T("tipMin") });
         buttons.push({ id: "win_max", x: maxX, y, w: wbW, h: wbH, tip: T("tipMax") });
         buttons.push({ id: "win_close", x: closeX, y, w: wbW, h: wbH, tip: T("tipClose") });
-
-        const isDark = Theme.mode === "dark";
-        const themeHover = this.hoverTopId === "theme";
-        const themeBg = themeHover ? c.bgHover : (bgColor !== undefined ? bgColor : c.bg);
-        if (themeHover) gr.FillSolidRect(themeX, y, wbW, wbH, c.bgHover);
-        Icons.drawSunMoon(gr, themeX + wbW / 2, y + wbH / 2, Sf(8.6), isDark, themeHover ? c.accent : c.iconMuted, themeBg);
 
         const gearHover = this.hoverTopId === "settings";
         if (gearHover) gr.FillSolidRect(gearX, y, wbW, wbH, c.bgHover);
@@ -391,9 +412,9 @@ const PlaylistView = {
         for (const b of winBtns) this.topButtons.push(b);
 
         // Inline playlist tabs in the top bar (leaves drag room before top-right controls)
-        const themeBtn = winBtns[0];
+        const settingsBtn = winBtns[0];
         const tabStartX = Sidebar.collapsed ? x + S(52) : x + S(20);
-        const tabMaxRight = themeBtn ? (themeBtn.x - S(64)) : (x + w - S(220));
+        const tabMaxRight = settingsBtn ? (settingsBtn.x - S(64)) : (x + w - S(180));
         this.drawPlaylistTabs(gr, tabStartX, y, tabMaxRight, topH);
 
         // Playlist list area
@@ -600,10 +621,14 @@ const PlaylistView = {
     removeItem(plIdx) {
         const ap = plman.ActivePlaylist;
         if (ap < 0 || plIdx < 0 || plIdx >= plman.PlaylistItemCount(ap)) return;
+        const removedKey = (this.items[plIdx] && this.items[plIdx].key) ? this.items[plIdx].key : "";
         plman.UndoBackup(ap);
         plman.ClearPlaylistSelection(ap);
         plman.SetPlaylistSelectionSingle(ap, plIdx, true);
         plman.RemovePlaylistSelection(ap, false);
+        if (removedKey && typeof Library !== "undefined" && typeof Library.pruneFallbackMissing === "function") {
+            Library.pruneFallbackMissing([removedKey]);
+        }
         // Rebuild synchronously so rapid consecutive clicks on × never target a stale index.
         this.rebuild();
         if (typeof lastMouseX === "number" && typeof lastMouseY === "number") {
@@ -809,7 +834,15 @@ const PlaylistView = {
                 if (b.id.indexOf("pl_close_") === 0) {
                     if (plman.PlaylistCount > 1) {
                         try {
+                            const removedKeys = [];
+                            if (typeof Library !== "undefined" && Library.usingPlaylistFallback) {
+                                const plItems = plman.GetPlaylistItems(b.plIdx);
+                                for (let k = 0; k < plItems.Count; k++) removedKeys.push(trackKeyOf(plItems[k]));
+                            }
                             plman.RemovePlaylistSwitch(b.plIdx);
+                            // Clear stale tab hitboxes immediately so rapid clicks cannot delete the adjacent playlist.
+                            this.topButtons = this.topButtons.filter(tb => tb.id.indexOf("pl_close_") !== 0 && tb.id.indexOf("pl_tab_") !== 0);
+                            if (removedKeys.length > 0) Library.pruneFallbackMissing(removedKeys);
                             this.scrollY = 0;
                             this.rebuild();
                             if (typeof lastMouseX === "number" && typeof lastMouseY === "number") {
@@ -831,7 +864,6 @@ const PlaylistView = {
                     case "pl_add": this.createNewPlaylist(); return true;
                     case "pl_more": this.openAllPlaylistsMenu(b.x, b.y + b.h + S(4)); return true;
                     case "expand": Sidebar.setCollapsed(false); break;
-                    case "theme": Theme.toggle(); break;
                     case "settings":
                         if (typeof openSettingsMenu === "function") {
                             openSettingsMenu(b.x + b.w, b.y + b.h + S(6), { anchorRight: true });
@@ -913,7 +945,14 @@ const PlaylistView = {
                         disabled: !canDelete,
                         onClick: () => {
                             try {
+                                const removedKeys = [];
+                                if (typeof Library !== "undefined" && Library.usingPlaylistFallback) {
+                                    const plItems = plman.GetPlaylistItems(t.idx);
+                                    for (let k = 0; k < plItems.Count; k++) removedKeys.push(trackKeyOf(plItems[k]));
+                                }
                                 plman.RemovePlaylistSwitch(t.idx);
+                                this.topButtons = this.topButtons.filter(tb => tb.id.indexOf("pl_close_") !== 0 && tb.id.indexOf("pl_tab_") !== 0);
+                                if (removedKeys.length > 0) Library.pruneFallbackMissing(removedKeys);
                                 this.scrollY = 0;
                                 this.rebuild();
                                 window.Repaint();

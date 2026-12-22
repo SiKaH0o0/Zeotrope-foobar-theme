@@ -17,6 +17,7 @@ const Sidebar = {
     width: 268,
     collapsed: false,
     draggingResize: false,
+    resizeCursorActive: false,
     resizeRect: null,
 
     // Search state (pure icon expands inline IME input)
@@ -648,8 +649,7 @@ const Sidebar = {
             if (r.type === "folder" && pointInRect(x, y, r)) {
                 const f = r.data.folder;
                 const fullTracks = f.fullTracks || f.tracks;
-                // Keep folder expanded instead of letting the preceding single-click leave it collapsed.
-                Library.expandedOverrides.set(f.dir, true);
+                // Play folder without forcing it expanded.
                 Library.replacePlaylistWithTracks(fullTracks, 0);
                 window.Repaint();
                 return true;
@@ -768,7 +768,6 @@ const Sidebar = {
                         label: T("tipReplacePlay"),
                         icon: "replace",
                         onClick: () => {
-                            Library.expandedOverrides.set(f.dir, true);
                             Library.replacePlaylistWithTracks(fullTracks, 0);
                             window.Repaint();
                         }
@@ -884,10 +883,15 @@ const Sidebar = {
         if (this.draggingResize) {
             this.width = Math.max(200, Math.min(420, Math.round((x - this.rect.x) / Theme.scale)));
             this.widthDirty = true;
+            this.resizeCursorActive = true;
             window.SetCursor(32644); // IDC_SIZEWE
             return true;
         }
         if (this.collapsed || !pointInRect(x, y, this.rect)) {
+            if (this.resizeCursorActive) {
+                this.resizeCursorActive = false;
+                window.SetCursor(32512);
+            }
             const changed = (this.hoverTopBtn !== null || this.hoverRowIdx !== -1 || this.hoverActionId !== null || this.hoverSettings);
             this.hoverTopBtn = null;
             this.hoverRowIdx = -1;
@@ -901,11 +905,15 @@ const Sidebar = {
             this.hoverRowIdx = -1;
             this.hoverActionId = null;
             this.hoverSettings = false;
+            this.resizeCursorActive = true;
             window.SetCursor(32644);
             if (typeof setTooltip === "function") setTooltip("");
             return changed;
         }
-        window.SetCursor(32512);
+        if (this.resizeCursorActive) {
+            this.resizeCursorActive = false;
+            window.SetCursor(32512);
+        }
 
         let nTop = null;
         let nTip = "";
@@ -949,6 +957,7 @@ const Sidebar = {
                 this.widthDirty = false;
                 window.SetProperty("Zeotrope.SidebarW", this.width);
             }
+            this.resizeCursorActive = false;
             window.SetCursor(32512);
             return true;
         }
