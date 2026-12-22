@@ -13,7 +13,7 @@
 
 window.DefineScript("Zeotrope", {
     author: "meelo-shi",
-    version: "2.1.0",
+    version: "2.2.0",
     features: { grab_focus: true, drag_n_drop: false }
 });
 

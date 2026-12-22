@@ -2,12 +2,12 @@
 
 # Zeotrope（走马灯）
 
-**单面板 foobar2000 v2 (x64) 主题**
+**基于单个 `foo_uie_jsplitter` 面板绘制的 foobar2000 v2 (x64) 主题**
 
-[![Release](https://img.shields.io/badge/Release-v2.1.0-E88A2E?style=flat-square)](https://github.com/meelo-shi/Zeotrope-foobar-theme/releases)
+[![Release](https://img.shields.io/badge/Release-v2.2.0-E88A2E?style=flat-square)](https://github.com/meelo-shi/Zeotrope-foobar-theme/releases)
 [![foobar2000](https://img.shields.io/badge/foobar2000-v2.x%20x64-E88A2E?style=flat-square)](https://www.foobar2000.org/)
 [![JSplitter](https://img.shields.io/badge/JSplitter-4.4%2B-333333?style=flat-square)](https://github.com/LUR-2022/JSplitter)
-[![UI](https://img.shields.io/badge/UI-Columns%20UI%20%7C%20Default%20UI-555555?style=flat-square)](#快速上手)
+[![UI](https://img.shields.io/badge/UI-Columns%20UI-555555?style=flat-square)](#快速上手)
 [![License](https://img.shields.io/badge/License-AGPL--3.0-E88A2E?style=flat-square)](LICENSE)
 
 [English](README.md) · **简体中文**
@@ -16,26 +16,17 @@
 
 ---
 
-## 预览
-
 <p align="center">
   <img src="screenshots/light.png" alt="Zeotrope 浅色模式" width="49%" />
-  <img src="screenshots/dark.png" alt="Zeotrope 深色模式" width="49%" />
+  <img src="screenshots/dark.png" alt="Zeotrope 深色模式与悬停声波进度条" width="49%" />
 </p>
 <p align="center">
-  <img src="screenshots/zoetrope.png" alt="Zeotrope 走马灯详情页" width="98.5%" />
+  <img src="screenshots/settings.png" alt="Zeotrope 设置菜单与歌曲标签开关" width="49%" />
+  <img src="screenshots/zoetrope.png" alt="Zeotrope 走马灯详情页" width="49%" />
 </p>
-
----
-
-**Zeotrope（走马灯）** 是一套基于单个 `foo_uie_jsplitter` 面板原生绘制的 **foobar2000 v2** 主题。
-
-## 特点
-
-- **单面板**：所有界面都在一个 `foo_uie_jsplitter` 面板里完成，不用折腾嵌套分栏。
-- **画片式详情页**：点一下正在播的歌会切到封面 + 歌词全屏视图；切歌时封面和歌词平滑横滑。
-- **按文件夹看曲库**：多首歌按文件夹归组（单曲直接平铺在下方）；打了爱心的文件夹和单曲统一置顶在「我喜欢的」里。
-- **多播放列表与拖放排序**：顶栏直接新建、切换、关闭播放列表；列表行支持拖拽排序，宽度和高度可在设置里调。
+<p align="center">
+  <img src="screenshots/drag.gif" alt="Zeotrope 播放列表拖拽排序" width="84%" />
+</p>
 
 ## 快速上手
 
@@ -46,7 +37,7 @@
 | :--- | :--- | :--- |
 | **[foobar2000](https://www.foobar2000.org/download)** | `v2.x`（**x64**） | 不支持 32 位 / v1.x 旧版。 |
 | **[foo_uie_jsplitter](https://github.com/LUR-2022/JSplitter/releases)** | `v4.4+` | 不支持 SMP / JSP3 或旧版；缺少接口时会显示提示卡片。 |
-| **[foo_ui_columns](https://yuo.be/columns-ui)** | 最新版（x64） | 导入 `Zeotrope.fcl` 所需；Default UI 用户也可手动加载 `main.js`。 |
+| **[foo_ui_columns](https://yuo.be/columns-ui)** | 最新版（x64） | 导入 `Zeotrope.fcl` 所需。 |
 
 ### 2. 安装主题
 
@@ -54,8 +45,7 @@
 
 ### 3. 在 foobar2000 中启用
 
-- **Columns UI（推荐）**：`Ctrl + P` → **Display → Columns UI → Main** → **Import...** → 选择 **`Zeotrope.fcl`**（内置相对路径并自动隐藏原生栏）。
-- **Default UI**：**View → Layout → Enable layout editing mode** → 右键主区域 → **Replace UI Element → JSplitter** → 关闭编辑模式 → 右键面板 → **Configure...** → **Script source → File** → 选择 `main.js`。
+`Ctrl + P` → **Display → Columns UI → Main** → **Import...** → 选择 **`Zeotrope.fcl`**（内置相对路径并自动隐藏原生栏）。
 
 ## 文件结构
 
@@ -69,10 +59,10 @@
 ├── library.js      # 收藏夹、ArtCache（含 StackBlur）、歌词与目录曲库
 ├── waveform.js     # 细线进度条、悬浮时间胶囊与可选声波开关
 ├── ui_sidebar.js   # 可收缩侧栏、置顶「我喜欢的」与 IME 内联搜索
-├── ui_playlist.js  # 多播放列表标签、左置 ×/♥、拖拽排序与行列尺寸模式
+├── ui_playlist.js  # 多播放列表标签、左置 ×/♥、拖拽排序、行列尺寸与歌曲标签
 ├── ui_player.js    # 底部播控栏
 ├── ui_zoetrope.js  # 走马灯详情覆盖页（封面 + 同步歌词 + 横滑切换）
-└── ui_menu.js      # 自定义圆角悬浮菜单（子菜单滚动与红色「移除」）
+└── ui_menu.js      # 自定义圆角悬浮菜单（滚动、开关、子菜单与红色「移除」）
 ```
 
 ## 开源协议
