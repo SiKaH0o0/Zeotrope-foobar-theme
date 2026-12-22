@@ -17,6 +17,15 @@ const TF = {
     trackNo: fb.TitleFormat("[%tracknumber%]"),
     discNo: fb.TitleFormat("[%discnumber%]"),
     year: fb.TitleFormat("[%date%]"),
+    genre: fb.TitleFormat("[%genre%]"),
+    codec: fb.TitleFormat("[%codec%]"),
+    sampleRate: fb.TitleFormat("[%samplerate%]"),
+    bits: fb.TitleFormat("[%__bitspersample%]"),
+    bitrate: fb.TitleFormat("[%bitrate%]"),
+    channels: fb.TitleFormat("[%channels%]"),
+    encoding: fb.TitleFormat("[%__encoding%]"),
+    codecProfile: fb.TitleFormat("[%__codec_profile%]"),
+    fileSize: fb.TitleFormat("[%filesize_natural%]"),
     lyrics: fb.TitleFormat("[%lyrics%]"),
     unsyncedLyrics: fb.TitleFormat("[%unsynced lyrics%]")
 };
@@ -401,9 +410,8 @@ const Library = {
     // Manual expand/collapse overrides keyed by dir
     expandedOverrides: new Map(),
     favExpanded: false,
-    // Keeps tracks alive across replacePlaylistWithTracks() in empty-library fallback mode
+    // Keeps tracks alive across replacePlaylistWithTracks() and ordinary rebuilds in empty-library fallback mode
     fallbackPool: new Map(),
-    _preserveFallbackUntil: 0,
     usingPlaylistFallback: false,
     // Tracks explicitly removed from Zeotrope view when backed by foobar2000 Media Library (never deletes disk files)
     hiddenKeys: new Set(),
@@ -496,9 +504,6 @@ const Library = {
         }
         if (targetKeys.size === 0) return;
 
-        // Cancel replace-pool preservation so rebuild reflects the deletion immediately.
-        this._preserveFallbackUntil = 0;
-
         for (let p = 0; p < plman.PlaylistCount; p++) {
             let items = null;
             try { items = plman.GetPlaylistItems(p); } catch (e) { continue; }
@@ -523,12 +528,17 @@ const Library = {
             for (const k of targetKeys) this.hiddenKeys.add(k);
             this.saveHidden();
         }
+        let favChanged = false;
         for (const k of targetKeys) {
             this.fallbackPool.delete(k);
-            Favorites.keys.delete(k);
+            // Only drop Favorites when tracks are actually removed in fallback mode.
+            // In Media Library mode, preserve Favorites so Restore Hidden restores hearts too.
+            if (this.usingPlaylistFallback && Favorites.keys.delete(k)) {
+                favChanged = true;
+            }
         }
-        Favorites.save();
-        this.rebuild(true);
+        if (favChanged) Favorites.save();
+        this.rebuild(false);
     },
 
     collectHandles(forceFresh) {
@@ -544,12 +554,12 @@ const Library = {
             return lib;
         }
 
-        // Fallback when Media Library is empty: collect live tracks from all playlists.
-        // Only preserve previously cached tracks during an explicit replacePlaylistWithTracks()
-        // window so deleting tracks or refreshing the library cleanly removes them.
+        // Fallback when Media Library is empty: accumulate live tracks from all playlists.
+        // Keep fallbackPool across replacePlaylistWithTracks() and normal rebuilds so playing
+        // one folder never wipes other folders from the sidebar after a timeout. Only explicit
+        // refresh (forceFresh) or removeTracksFromLibrary() removes entries from fallbackPool.
         this.usingPlaylistFallback = true;
-        const preserve = !forceFresh && (Date.now() < this._preserveFallbackUntil);
-        if (!preserve) {
+        if (forceFresh) {
             this.fallbackPool.clear();
         }
         const plCount = plman.PlaylistCount;
@@ -705,10 +715,6 @@ const Library = {
         if (!tracks || tracks.length === 0) return;
         const ap = this.ensureActivePlaylist();
         if (ap < 0) return;
-        // Preserve fallbackPool during the clear+insert event burst so other folders stay in the sidebar.
-        if (this.usingPlaylistFallback) {
-            this._preserveFallbackUntil = Date.now() + 900;
-        }
         const list = fb.CreateHandleList();
         for (const t of tracks) list.Add(t.handle || t);
         try {

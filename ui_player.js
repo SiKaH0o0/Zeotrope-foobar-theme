@@ -22,13 +22,35 @@ const PlayerBar = {
         key: "",
         title: "Zeotrope",
         artist: "",
-        album: ""
+        album: "",
+        spec: ""
+    },
+
+    formatAudioSpec(handle) {
+        if (!handle) return "";
+        try {
+            const codec = (TF.codec ? TF.codec.EvalWithMetadb(handle) : "").trim().toUpperCase();
+            const srRaw = parseInt(TF.sampleRate ? TF.sampleRate.EvalWithMetadb(handle) : "", 10) || 0;
+            const bits = parseInt(TF.bits ? TF.bits.EvalWithMetadb(handle) : "", 10) || 0;
+            const br = parseInt(TF.bitrate ? TF.bitrate.EvalWithMetadb(handle) : "", 10) || 0;
+            const parts = [];
+            if (codec) parts.push(codec === "MPEG-4 AAC" ? "AAC" : codec);
+            if (srRaw > 0) {
+                const khz = srRaw / 1000;
+                parts.push((khz % 1 === 0 ? khz.toFixed(0) : khz.toFixed(1)) + "kHz");
+            }
+            if (bits > 0) parts.push(bits + "bit");
+            else if (br > 0) parts.push(br + "kbps");
+            return parts.join(" · ");
+        } catch (e) {
+            return "";
+        }
     },
 
     updateNowPlaying() {
         const h = fb.GetNowPlaying();
         if (!h) {
-            this.nowPlaying = { handle: null, key: "", title: T("idleTitle"), artist: "", album: "" };
+            this.nowPlaying = { handle: null, key: "", title: T("idleTitle"), artist: "", album: "", spec: "" };
             Library.updatePlayingDir(null);
             WaveformBar.loadForHandle(null);
             return;
@@ -37,12 +59,14 @@ const PlayerBar = {
         const title = (TF.title.EvalWithMetadb(h) || fallback || "Unknown").trim();
         const artist = (TF.artist.EvalWithMetadb(h) || TF.albumArtist.EvalWithMetadb(h) || "").trim();
         const album = (TF.album.EvalWithMetadb(h) || "").trim();
+        const spec = this.formatAudioSpec(h);
         this.nowPlaying = {
             handle: h,
             key: trackKeyOf(h),
             title,
             artist,
-            album
+            album,
+            spec
         };
         Library.updatePlayingDir(h);
         WaveformBar.loadForHandle(h);
@@ -68,16 +92,15 @@ const PlayerBar = {
 
     getModeTooltip() {
         const order = plman.PlaybackOrder;
-        if (order === 1) return T("tipModeRepeatList");
         if (order === 2) return T("tipModeRepeatOne");
         if (order === 3 || order === 4 || order === 5 || order === 6) return T("tipModeShuffle");
         return T("tipModeDefault");
     },
 
     cyclePlaybackMode() {
-        // Cycle: Default (0) -> List Repeat (1) -> Track Repeat (2) -> Shuffle (4) -> List Repeat (1)
+        // 3-mode cycle: Sequential/Loop playlist (1) -> Repeat track (2) -> Shuffle (4) -> Sequential/Loop playlist (1)
         const order = plman.PlaybackOrder;
-        if (order === 1) plman.PlaybackOrder = 2;
+        if (order === 0 || order === 1) plman.PlaybackOrder = 2;
         else if (order === 2) plman.PlaybackOrder = 4;
         else plman.PlaybackOrder = 1;
     },
@@ -126,20 +149,21 @@ const PlayerBar = {
         if (this.hoverId === "next") gr.FillEllipse(nextX - sideR, midY - sideR, sideR * 2, sideR * 2, c.bgHover);
         Icons.drawNext(gr, nextX, midY, Sf(8.2), this.hoverId === "next" ? c.text : c.iconMain);
 
-        // Playback mode (right of next): List Repeat / Single Repeat / Shuffle
+        // Playback mode (right of next): Sequential (loop playlist) / Repeat track / Shuffle
         const modeX = midX + S(104);
         const order = plman.PlaybackOrder;
         const isShuffle = (order === 3 || order === 4 || order === 5 || order === 6);
         const isSingle = (order === 2);
-        const isListRepeat = (order === 1);
-        const modeActive = isShuffle || isSingle || isListRepeat;
+        const modeActive = isShuffle || isSingle || order === 1;
         const modeCol = (this.hoverId === "mode" || modeActive) ? c.accent : c.iconMuted;
         this.buttons.push({ id: "mode", x: modeX - sideR, y: midY - sideR, w: sideR * 2, h: sideR * 2, tip: this.getModeTooltip() });
         if (this.hoverId === "mode") gr.FillEllipse(modeX - sideR, midY - sideR, sideR * 2, sideR * 2, c.bgHover);
         if (isShuffle) {
             Icons.drawShuffle(gr, modeX, midY, Sf(7.6), modeCol);
+        } else if (isSingle) {
+            Icons.drawRepeat(gr, modeX, midY, Sf(8.2), modeCol);
         } else {
-            Icons.drawRepeat(gr, modeX, midY, Sf(7.8), modeCol, isSingle);
+            Icons.drawSequential(gr, modeX, midY, Sf(8.0), modeCol);
         }
 
         // --- LEFT: Now-playing cover, title, artist (click to toggle Zoetrope view) ---
@@ -203,6 +227,25 @@ const PlayerBar = {
             const thumbR = (this.hoverId === "vol" || this.draggingVol) ? Sf(5.8) : Sf(4.6);
             const thumbX = volX + fillW;
             gr.FillEllipse(thumbX - thumbR, midY - thumbR, thumbR * 2, thumbR * 2, c.accent);
+
+            // Subtle clickable audio format readout (shown only when there is plenty of horizontal room)
+            if (this.nowPlaying.spec) {
+                const specRight = muteX - S(26);
+                const specAvail = specRight - (modeX + sideR + S(24));
+                if (specAvail >= S(120)) {
+                    const specW = Math.min(specAvail, Math.max(S(60), gr.CalcTextWidth(this.nowPlaying.spec, Theme.fonts.tiny, true) + S(8)));
+                    const specX = specRight - specW;
+                    const specRect = { id: "spec", x: specX, y: midY - S(12), w: specW, h: S(24), tip: T("tipAudioSpec") };
+                    this.buttons.push(specRect);
+                    gr.GdiDrawText(
+                        this.nowPlaying.spec,
+                        Theme.fonts.tiny,
+                        this.hoverId === "spec" ? c.accent : c.textMuted,
+                        specX, specRect.y, specW, specRect.h,
+                        DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX
+                    );
+                }
+            }
         } else {
             this.volRect = { x: 0, y: 0, w: 0, h: 0 };
         }
@@ -226,6 +269,7 @@ const PlayerBar = {
             if (pointInRect(x, y, b)) {
                 switch (b.id) {
                     case "play": fb.PlayOrPause(); break;
+                    case "spec": fb.RunMainMenuCommand("File/Preferences"); break;
                     case "prev":
                         if (typeof ZoetropeView !== "undefined") ZoetropeView.hintDirection(-1);
                         fb.Prev();

@@ -18,12 +18,126 @@ const PlaylistView = {
     listRect: { x: 0, y: 0, w: 0, h: 0 },
 
     playlistIndex: -1,
-    items: [], // [{ plIdx, key, handle, title, artist, duration }]
+    TAG_KEYS: ["codec", "bits", "sampleRate", "bitrate", "channels", "encoding", "fileSize", "year", "genre"],
+    DEFAULT_TAGS: ["codec", "bits", "sampleRate"],
+    items: [], // [{ plIdx, key, handle, title, artist, album, codec, tagMap, duration }]
+    rowWidthMode: "full", // "short" | "medium" | "full"
+    rowHeightMode: "medium", // "short" | "medium" | "tall"
+    enabledTags: null, // Set of enabled keys from TAG_KEYS
     scrollY: 0,
     maxScroll: 0,
 
+    init() {
+        const saved = window.GetProperty("Zeotrope.RowWidthMode", "full");
+        this.rowWidthMode = (saved === "short" || saved === "medium" || saved === "full") ? saved : "full";
+        const savedH = window.GetProperty("Zeotrope.RowHeightMode", "medium");
+        this.rowHeightMode = (savedH === "short" || savedH === "medium" || savedH === "tall") ? savedH : "medium";
+        this.enabledTags = new Set(this.DEFAULT_TAGS);
+        try {
+            const raw = window.GetProperty("Zeotrope.TrackTags", "");
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed)) {
+                    this.enabledTags = new Set(parsed.filter(k => this.TAG_KEYS.indexOf(k) !== -1));
+                }
+            }
+        } catch (e) {}
+    },
+
+    saveTags() {
+        try {
+            window.SetProperty("Zeotrope.TrackTags", JSON.stringify(this.TAG_KEYS.filter(k => this.enabledTags.has(k))));
+        } catch (e) {}
+    },
+
+    isTagEnabled(key) {
+        if (!this.enabledTags) this.enabledTags = new Set(this.DEFAULT_TAGS);
+        return this.enabledTags.has(key);
+    },
+
+    toggleTag(key) {
+        if (this.TAG_KEYS.indexOf(key) === -1) return false;
+        if (!this.enabledTags) this.enabledTags = new Set(this.DEFAULT_TAGS);
+        let next;
+        if (this.enabledTags.has(key)) {
+            this.enabledTags.delete(key);
+            next = false;
+        } else {
+            this.enabledTags.add(key);
+            next = true;
+        }
+        this.saveTags();
+        window.Repaint();
+        return next;
+    },
+
+    setAllTags(keys) {
+        this.enabledTags = new Set((keys || []).filter(k => this.TAG_KEYS.indexOf(k) !== -1));
+        this.saveTags();
+        window.Repaint();
+    },
+
+    resetTags() {
+        this.setAllTags(this.DEFAULT_TAGS);
+    },
+
+    getEnabledTagCount() {
+        if (!this.enabledTags) this.enabledTags = new Set(this.DEFAULT_TAGS);
+        let n = 0;
+        for (const k of this.TAG_KEYS) {
+            if (this.enabledTags.has(k)) n++;
+        }
+        return n;
+    },
+
+    setRowWidthMode(mode) {
+        const m = (mode === "short" || mode === "medium" || mode === "full") ? mode : "full";
+        this.rowWidthMode = m;
+        window.SetProperty("Zeotrope.RowWidthMode", m);
+        window.Repaint();
+    },
+
+    setRowHeightMode(mode) {
+        const m = (mode === "short" || mode === "medium" || mode === "tall") ? mode : "medium";
+        this.rowHeightMode = m;
+        window.SetProperty("Zeotrope.RowHeightMode", m);
+        window.Repaint();
+    },
+
+    getRowMetrics() {
+        if (this.rowHeightMode === "short") {
+            return {
+                rowH: S(56), covS: S(38), covRad: S(5), ab: S(26),
+                heartR: Sf(6.4), restHeartR: Sf(6.2), closeR: Sf(5.6),
+                titleFont: Theme.fonts.body, titleBoldFont: Theme.fonts.bodyBold,
+                artistFont: Theme.fonts.small,
+                titleY: S(9), titleH: S(19), artistY: S(29), artistH: S(17),
+                pillH: S(21), pillFont: Theme.fonts.small
+            };
+        }
+        if (this.rowHeightMode === "tall") {
+            return {
+                rowH: S(84), covS: S(62), covRad: S(8), ab: S(34),
+                heartR: Sf(8.4), restHeartR: Sf(7.8), closeR: Sf(7.2),
+                titleFont: Theme.fonts.rowTitleLg, titleBoldFont: Theme.fonts.titleLg,
+                artistFont: Theme.fonts.body,
+                titleY: S(16), titleH: S(26), artistY: S(45), artistH: S(22),
+                pillH: S(27), pillFont: Theme.fonts.body
+            };
+        }
+        return {
+            rowH: S(70), covS: S(50), covRad: S(7), ab: S(30),
+            heartR: Sf(7.6), restHeartR: Sf(7.2), closeR: Sf(6.6),
+            titleFont: Theme.fonts.rowTitle, titleBoldFont: Theme.fonts.rowTitleBold,
+            artistFont: Theme.fonts.body,
+            titleY: S(12), titleH: S(24), artistY: S(37), artistH: S(20),
+            pillH: S(24), pillFont: Theme.fonts.small
+        };
+    },
+
     // Hitboxes
     topButtons: [],
+    plTabs: [], // { idx, x, y, w, h, name }
     rows: [], // { plIdx, x, y, w, h, coverRect, heartRect, removeRect }
 
     // Hover & drag reorder state
@@ -84,7 +198,7 @@ const PlaylistView = {
                     return;
                 }
                 this.scrollY = next;
-                const rowH = S(62);
+                const rowH = this.getRowMetrics().rowH;
                 const relY = this.dragMouseY - (this.listRect.y + S(8)) + this.scrollY;
                 this.dragInsertIdx = Math.max(0, Math.min(this.items.length, Math.round(relY / rowH)));
                 window.RepaintRect(this.rect.x, this.listRect.y, this.rect.w, this.listRect.h);
@@ -106,16 +220,89 @@ const PlaylistView = {
 
         const titles = TF.title.EvalWithMetadbs(handles);
         const artists = TF.artist.EvalWithMetadbs(handles);
+        const albums = TF.album ? TF.album.EvalWithMetadbs(handles) : [];
+        const codecs = TF.codec ? TF.codec.EvalWithMetadbs(handles) : [];
+        const sampleRates = TF.sampleRate ? TF.sampleRate.EvalWithMetadbs(handles) : [];
+        const bitsArr = TF.bits ? TF.bits.EvalWithMetadbs(handles) : [];
+        const bitrates = TF.bitrate ? TF.bitrate.EvalWithMetadbs(handles) : [];
+        const channelsArr = TF.channels ? TF.channels.EvalWithMetadbs(handles) : [];
+        const encodings = TF.encoding ? TF.encoding.EvalWithMetadbs(handles) : [];
+        const profiles = TF.codecProfile ? TF.codecProfile.EvalWithMetadbs(handles) : [];
+        const fileSizes = TF.fileSize ? TF.fileSize.EvalWithMetadbs(handles) : [];
+        const years = TF.year ? TF.year.EvalWithMetadbs(handles) : [];
+        const genres = TF.genre ? TF.genre.EvalWithMetadbs(handles) : [];
 
         for (let i = 0; i < count; i++) {
             const h = handles[i];
-            const fallback = (h.Path || h.RawPath || "").replace(/^.*[\\\/]/, "").replace(/\.[^.]+$/, "");
+            const pathStr = h.Path || h.RawPath || "";
+            const fallback = pathStr.replace(/^.*[\\\/]/, "").replace(/\.[^.]+$/, "");
+            let codec = (codecs[i] || "").trim().toUpperCase();
+            if (!codec || codec === "PCM") {
+                const m = pathStr.match(/\.([a-z0-9]{2,5})$/i);
+                if (m) codec = m[1].toUpperCase();
+            }
+            if (codec === "MPEG-4 AAC") codec = "AAC";
+            else if (codec.length > 6) codec = codec.slice(0, 6);
+
+            const bits = parseInt(bitsArr[i], 10) || 0;
+            const bitStr = bits > 0 ? `${bits}bit` : "";
+
+            const srRaw = parseInt(sampleRates[i], 10) || 0;
+            let srStr = "";
+            if (srRaw > 0) {
+                const khz = srRaw / 1000;
+                srStr = (khz % 1 === 0 ? khz.toFixed(0) : khz.toFixed(1)) + "kHz";
+            }
+
+            const br = parseInt(bitrates[i], 10) || 0;
+            const bitrateStr = br > 0 ? `${br}kbps` : "";
+
+            const rawCh = String(channelsArr[i] || "").trim().toLowerCase();
+            let channelStr = "";
+            if (rawCh === "stereo") channelStr = T("tagStereo");
+            else if (rawCh === "mono") channelStr = T("tagMono");
+            else if (rawCh === "6ch") channelStr = "5.1";
+            else if (rawCh === "8ch") channelStr = "7.1";
+            else if (rawCh) channelStr = rawCh.toUpperCase();
+
+            let profileStr = String(profiles[i] || "").trim();
+            if (!profileStr) {
+                const enc = String(encodings[i] || "").trim().toLowerCase();
+                if (enc === "lossless") profileStr = T("tagLossless");
+                else if (enc === "lossy") profileStr = T("tagLossy");
+                else if (enc) profileStr = enc.charAt(0).toUpperCase() + enc.slice(1);
+            }
+            if (profileStr.length > 10) profileStr = profileStr.slice(0, 9) + "…";
+
+            const sizeStr = String(fileSizes[i] || "").trim().replace(/\s+/g, "");
+
+            const ym = String(years[i] || "").match(/\d{4}/);
+            const yearStr = ym ? ym[0] : "";
+
+            let genreStr = String(genres[i] || "").split(/[;,/]/)[0].trim();
+            if (genreStr.length > 12) genreStr = genreStr.slice(0, 11) + "…";
+
+            const tagMap = {
+                codec,
+                bits: bitStr,
+                sampleRate: srStr,
+                bitrate: bitrateStr,
+                channels: channelStr,
+                encoding: profileStr,
+                fileSize: sizeStr,
+                year: yearStr,
+                genre: genreStr
+            };
+
             this.items.push({
                 plIdx: i,
                 key: trackKeyOf(h),
                 handle: h,
                 title: (titles[i] || fallback || "Unknown").trim(),
                 artist: (artists[i] || "").trim(),
+                album: (albums[i] || "").trim(),
+                codec,
+                tagMap,
                 duration: h.Length > 0 ? h.Length : 0
             });
         }
@@ -179,11 +366,12 @@ const PlaylistView = {
         this.rect = { x, y, w, h };
         this.rows = [];
         this.topButtons = [];
+        this.plTabs = [];
         const c = Theme.c;
 
         gr.FillSolidRect(x, y, w, h, c.bg);
 
-        // Minimal top drag bar
+        // Minimal top drag bar (hosts playlist tabs on left + window controls on right)
         const topH = S(44);
         this.topRect = { x, y, w, h: topH };
 
@@ -202,6 +390,12 @@ const PlaylistView = {
         const winBtns = this.drawTopControls(gr, x, y, w, topH, c.bg);
         for (const b of winBtns) this.topButtons.push(b);
 
+        // Inline playlist tabs in the top bar (leaves drag room before top-right controls)
+        const themeBtn = winBtns[0];
+        const tabStartX = Sidebar.collapsed ? x + S(52) : x + S(20);
+        const tabMaxRight = themeBtn ? (themeBtn.x - S(64)) : (x + w - S(220));
+        this.drawPlaylistTabs(gr, tabStartX, y, tabMaxRight, topH);
+
         // Playlist list area
         const listY = y + topH;
         const listH = Math.max(0, h - topH);
@@ -214,8 +408,8 @@ const PlaylistView = {
             return;
         }
 
-        const padX = Math.min(S(44), Math.max(S(16), Math.round(w * 0.05)));
-        const rowH = S(62);
+        const rm = this.getRowMetrics();
+        const rowH = rm.rowH;
         const totalH = this.items.length * rowH + S(24);
         this.maxScroll = Math.max(0, totalH - listH);
         this.scrollY = Math.max(0, Math.min(this.scrollY, this.maxScroll));
@@ -226,8 +420,18 @@ const PlaylistView = {
 
         gr.PushClip(x, listY, w, listH);
 
-        const rowW = Math.max(S(120), w - padX * 2);
-        const rx = x + padX;
+        let rowW;
+        let rx;
+        if (this.rowWidthMode === "full") {
+            const fullPad = S(8);
+            rowW = Math.max(S(120), w - fullPad * 2);
+            rx = x + fullPad;
+        } else {
+            const padX = Math.min(S(44), Math.max(S(16), Math.round(w * 0.05)));
+            const maxAvail = Math.max(S(120), w - padX * 2);
+            rowW = Math.min(maxAvail, this.rowWidthMode === "short" ? S(680) : S(960));
+            rx = x + Math.floor((w - rowW) / 2);
+        }
         const firstVis = Math.max(0, Math.floor(this.scrollY / rowH));
         const lastVis = Math.min(this.items.length - 1, Math.ceil((this.scrollY + listH) / rowH));
 
@@ -246,73 +450,119 @@ const PlaylistView = {
                 gr.FillRoundRect(rx, ry + S(2), rowW, rowH - S(4), S(10), S(10), c.bgRowHover);
             }
 
-            // Cover on far left
-            const covS = S(44);
-            const covX = rx + S(10);
+            // Left action rail: [×] [♥] before the cover for quick editing
+            const fav = Favorites.has(it.key);
+            const ab = rm.ab;
+            const remX = rx + S(6);
+            const heartX = remX + ab + S(2);
+            const ay = ry + Math.floor((rowH - ab) / 2);
+            const heartRect = { x: heartX, y: ay, w: ab, h: ab };
+            const removeRect = { x: remX, y: ay, w: ab, h: ab };
+
+            // Cover right after action rail
+            const covS = rm.covS;
+            const covX = heartX + ab + S(10);
             const covY = ry + Math.floor((rowH - covS) / 2);
             const coverRect = { x: covX, y: covY, w: covS, h: covS };
 
             if (!isDragged) {
+                if (isHover) {
+                    Icons.drawClose(gr, remX + ab / 2, ay + ab / 2, rm.closeR, this.hoverAction === "remove" ? c.heartActive : c.iconMuted);
+                    Icons.drawHeart(gr, heartX + ab / 2, ay + ab / 2, rm.heartR, fav, (fav || this.hoverAction === "heart") ? c.heartActive : c.iconMuted);
+                } else if (fav) {
+                    Icons.drawHeart(gr, heartX + ab / 2, ay + ab / 2, rm.restHeartR, true, withAlpha(c.heartActive, 220));
+                }
+
                 const img = ArtCache.get(it.handle, Math.max(120, covS * 2), "thumb");
                 if (img) {
                     drawCoverFit(gr, img, covX, covY, covS, covS);
                     gr.DrawRect(covX, covY, covS, covS, 1, withAlpha(c.border, 150));
                 } else {
-                    Icons.drawCoverPlaceholder(gr, covX, covY, covS, covS, S(6));
+                    Icons.drawCoverPlaceholder(gr, covX, covY, covS, covS, rm.covRad);
                 }
 
                 // Hover dim + expand-up hint overlay on playing cover
                 if (isPlaying && isHover && this.hoverAction === "cover") {
                     gr.FillSolidRect(covX, covY, covS, covS, RGBA(0, 0, 0, 96));
-                    Icons.drawChevronUp(gr, covX + covS / 2, covY + covS / 2, Sf(6), RGB(255, 255, 255));
+                    Icons.drawChevronUp(gr, covX + covS / 2, covY + covS / 2, Sf(6.8), RGB(255, 255, 255));
                 }
-            }
 
-            // Right-side actions (Heart + Remove × on hover; measured duration + non-overlapping Heart otherwise)
-            const fav = Favorites.has(it.key);
-            const ab = S(28);
-            const remX = rx + rowW - ab - S(10);
-            const heartX = remX - ab - S(4);
-            const ay = ry + Math.floor((rowH - ab) / 2);
-            const heartRect = { x: heartX, y: ay, w: ab, h: ab };
-            const removeRect = { x: remX, y: ay, w: ab, h: ab };
+                // Right-side metadata: always-visible duration + configurable tag pills + album
+                const durStr = formatTime(it.duration);
+                const durW = Math.max(S(42), gr.CalcTextWidth(durStr, Theme.fonts.body, true) + S(6));
+                const durRight = rx + rowW - S(16);
+                const durCol = isPlaying ? c.accentText : c.textMuted;
+                gr.GdiDrawText(durStr, Theme.fonts.body, durCol, durRight - durW, ry, durW, rowH, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
 
-            let rightReserve = S(68);
-            if (!isDragged) {
-                if (isHover) {
-                    Icons.drawHeart(gr, heartX + ab / 2, ay + ab / 2, Sf(6.2), fav, (fav || this.hoverAction === "heart") ? c.heartActive : c.iconMuted);
-                    Icons.drawClose(gr, remX + ab / 2, ay + ab / 2, Sf(5.2), this.hoverAction === "remove" ? c.heartActive : c.iconMuted);
-                    rightReserve = (rx + rowW - heartX) + S(12);
-                } else {
-                    const durStr = formatTime(it.duration);
-                    const durW = Math.max(S(34), gr.CalcTextWidth(durStr, Theme.fonts.small, true) + S(4));
-                    const durRight = rx + rowW - S(12);
-                    const durCol = isPlaying ? c.accentText : c.textMuted;
-                    gr.GdiDrawText(durStr, Theme.fonts.small, durCol, durRight - durW, ry, durW, rowH, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-                    if (fav) {
-                        const restHeartX = durRight - durW - S(16);
-                        Icons.drawHeart(gr, restHeartX, ry + rowH / 2, Sf(5.4), true, withAlpha(c.heartActive, 210));
-                        rightReserve = (rx + rowW - restHeartX) + S(18);
-                    } else {
-                        rightReserve = durW + S(24);
+                let rightCursor = durRight - durW - S(16);
+                if (it.tagMap) {
+                    const tagList = [];
+                    for (const key of this.TAG_KEYS) {
+                        if (this.isTagEnabled(key) && it.tagMap[key]) {
+                            tagList.push(it.tagMap[key]);
+                        }
+                    }
+                    if (tagList.length > 0) {
+                        const pillGap = S(7);
+                        const pillH = rm.pillH;
+                        const pillFont = rm.pillFont || Theme.fonts.small;
+                        const pillY = ry + Math.floor((rowH - pillH) / 2);
+                        const minTitleRight = covX + covS + S(160);
+                        const measured = [];
+                        let usedW = 0;
+                        for (let t = 0; t < tagList.length; t++) {
+                            const label = tagList[t];
+                            const pw = Math.max(S(44), gr.CalcTextWidth(label, pillFont, true) + S(16));
+                            const extra = measured.length > 0 ? pillGap + pw : pw;
+                            if (rightCursor - (usedW + extra) < minTitleRight) break;
+                            measured.push({ label, w: pw });
+                            usedW += extra;
+                        }
+                        if (measured.length > 0) {
+                            let px = rightCursor - usedW;
+                            gr.SetSmoothingMode(4);
+                            const pillBg = isPlaying ? withAlpha(c.accent, 28) : c.bgInput;
+                            const pillFg = isPlaying ? c.accentText : c.textSecondary;
+                            for (const m of measured) {
+                                safeFillRoundRect(gr, px, pillY, m.w, pillH, Math.floor(pillH / 2), Math.floor(pillH / 2), pillBg);
+                                gr.GdiDrawText(m.label, pillFont, pillFg, px, pillY, m.w, pillH, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+                                px += m.w + pillGap;
+                            }
+                            rightCursor = rightCursor - usedW - S(16);
+                        }
+                    }
+                }
+
+                if (rowW >= S(620) && it.album) {
+                    const albumMaxW = Math.min(S(240), Math.round(rowW * 0.28));
+                    const albumX = rightCursor - albumMaxW;
+                    if (albumX > covX + covS + S(180)) {
+                        gr.GdiDrawText(
+                            it.album,
+                            Theme.fonts.small,
+                            isPlaying ? withAlpha(c.accentText, 175) : c.textMuted,
+                            albumX, ry, albumMaxW, rowH,
+                            DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX
+                        );
+                        rightCursor = albumX - S(20);
                     }
                 }
 
                 // Title + Artist
-                const tx = covX + covS + S(14);
-                const tw = Math.max(S(40), rx + rowW - tx - rightReserve);
+                const tx = covX + covS + S(16);
+                const tw = Math.max(S(40), rightCursor - tx);
                 gr.GdiDrawText(
                     it.title,
-                    isPlaying ? Theme.fonts.bodyBold : Theme.fonts.body,
+                    isPlaying ? rm.titleBoldFont : rm.titleFont,
                     isPlaying ? c.accentText : c.text,
-                    tx, ry + S(11), tw, S(21),
+                    tx, ry + rm.titleY, tw, rm.titleH,
                     DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX
                 );
                 gr.GdiDrawText(
                     it.artist || " ",
-                    Theme.fonts.small,
+                    rm.artistFont,
                     isPlaying ? withAlpha(c.accentText, 195) : c.textSecondary,
-                    tx, ry + S(32), tw, S(18),
+                    tx, ry + rm.artistY, tw, rm.artistH,
                     DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX
                 );
             }
@@ -331,14 +581,16 @@ const PlaylistView = {
             const gy = Math.max(listY, Math.min(listY + listH - rowH, this.dragMouseY - rowH / 2));
             gr.FillRoundRect(rx, gy + S(2), rowW, rowH - S(4), S(10), S(10), withAlpha(c.bg, 232));
             gr.DrawRoundRect(rx, gy + S(2), rowW, rowH - S(4), S(10), S(10), Sf(1.4), c.accent);
-            const covS = S(44);
-            const covX = rx + S(10);
+            const covS = rm.covS;
+            const covX = rx + S(6) + rm.ab + S(2) + rm.ab + S(10);
             const covY = gy + Math.floor((rowH - covS) / 2);
             const img = ArtCache.get(dragItem.handle, Math.max(120, covS * 2), "thumb");
             if (img) drawCoverFit(gr, img, covX, covY, covS, covS);
-            else Icons.drawCoverPlaceholder(gr, covX, covY, covS, covS, S(6));
-            gr.GdiDrawText(dragItem.title, Theme.fonts.bodyBold, c.text, covX + covS + S(14), gy + S(11), rowW - S(80), S(21), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-            gr.GdiDrawText(dragItem.artist || " ", Theme.fonts.small, c.textSecondary, covX + covS + S(14), gy + S(32), rowW - S(80), S(18), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+            else Icons.drawCoverPlaceholder(gr, covX, covY, covS, covS, rm.covRad);
+            const ghostTextX = covX + covS + S(16);
+            const ghostTextW = Math.max(S(60), rx + rowW - ghostTextX - S(16));
+            gr.GdiDrawText(dragItem.title, rm.titleBoldFont, c.text, ghostTextX, gy + rm.titleY, ghostTextW, rm.titleH, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+            gr.GdiDrawText(dragItem.artist || " ", rm.artistFont, c.textSecondary, ghostTextX, gy + rm.artistY, ghostTextW, rm.artistH, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
         }
 
         drawScrollbar(gr, x + w, listY + S(4), listH - S(8), this.scrollY, this.maxScroll);
@@ -352,6 +604,181 @@ const PlaylistView = {
         plman.ClearPlaylistSelection(ap);
         plman.SetPlaylistSelectionSingle(ap, plIdx, true);
         plman.RemovePlaylistSelection(ap, false);
+        // Rebuild synchronously so rapid consecutive clicks on × never target a stale index.
+        this.rebuild();
+        if (typeof lastMouseX === "number" && typeof lastMouseY === "number") {
+            this.onMouseMove(lastMouseX, lastMouseY);
+        }
+        window.Repaint();
+    },
+
+    drawPlaylistTabs(gr, startX, y, maxRightX, topH) {
+        const availW = maxRightX - startX;
+        const plCount = plman.PlaylistCount;
+        if (availW < S(60) || plCount <= 0) return;
+
+        const c = Theme.c;
+        const ap = plman.ActivePlaylist;
+        const tabH = S(28);
+        const tabY = y + Math.floor((topH - tabH) / 2);
+        const gap = S(4);
+        const addW = S(26);
+        const dropW = S(24);
+        const padX = S(12);
+
+        const canClose = plCount > 1;
+        const closeW = canClose ? S(18) : 0;
+        const closeGap = canClose ? S(2) : 0;
+        const allTabs = [];
+        let totalTabsW = 0;
+        for (let i = 0; i < plCount; i++) {
+            const name = plman.GetPlaylistName(i) || `Playlist ${i + 1}`;
+            const isAct = (i === ap);
+            const font = isAct ? Theme.fonts.smallBold : Theme.fonts.small;
+            const tw = Math.min(S(172), Math.max(S(canClose ? 64 : 48), gr.CalcTextWidth(name, font, true) + padX * 2 + closeW));
+            allTabs.push({ idx: i, name, isAct, w: tw });
+            totalTabsW += tw + (i > 0 ? gap : 0);
+        }
+
+        const needOverflow = (totalTabsW + gap + addW > availW);
+        const maxTabsW = Math.max(0, availW - addW - gap - (needOverflow ? (dropW + gap) : 0));
+
+        // Pick tabs that fit; always ensure the active tab stays visible when overflowing.
+        const visible = [];
+        let usedW = 0;
+        for (const t of allTabs) {
+            const addSpace = visible.length > 0 ? gap : 0;
+            if (usedW + addSpace + t.w <= maxTabsW) {
+                visible.push(t);
+                usedW += addSpace + t.w;
+            } else {
+                break;
+            }
+        }
+        if (needOverflow && ap >= 0 && ap < allTabs.length && !visible.some(t => t.idx === ap)) {
+            const actTab = allTabs[ap];
+            while (visible.length > 0) {
+                const curSum = visible.reduce((s, t, idx) => s + t.w + (idx > 0 ? gap : 0), 0);
+                if (curSum + gap + actTab.w <= maxTabsW) break;
+                visible.pop();
+            }
+            if (visible.length > 0 || actTab.w <= maxTabsW) visible.push(actTab);
+        }
+
+        let cx = startX;
+        for (const t of visible) {
+            const id = `pl_tab_${t.idx}`;
+            const closeId = `pl_close_${t.idx}`;
+            const isCloseHover = (this.hoverTopId === closeId);
+            const isHover = (this.hoverTopId === id || isCloseHover);
+            const closeX = cx + t.w - closeW - S(4);
+            const closeY = tabY + Math.floor((tabH - closeW) / 2);
+
+            // Push close button BEFORE tab rect so hover/click always prioritizes ×.
+            if (canClose) {
+                this.topButtons.push({ id: closeId, x: closeX, y: closeY, w: closeW, h: closeW, plIdx: t.idx, tip: T("plDelete") });
+            }
+            const rect = { id, x: cx, y: tabY, w: t.w, h: tabH, plIdx: t.idx, tip: `${t.name} (${plman.PlaylistItemCount(t.idx)})` };
+            this.topButtons.push(rect);
+            this.plTabs.push({ idx: t.idx, x: cx, y: tabY, w: t.w, h: tabH, name: t.name });
+
+            if (isHover && !t.isAct) {
+                gr.SetSmoothingMode(4);
+                safeFillRoundRect(gr, cx, tabY, t.w, tabH, S(6), S(6), c.bgHover);
+            }
+            const font = t.isAct ? Theme.fonts.smallBold : Theme.fonts.small;
+            const col = t.isAct ? c.text : (isHover ? c.text : c.textMuted);
+            const textRightReserve = canClose ? (closeW + closeGap + S(6)) : S(8);
+            const textW = Math.max(S(20), t.w - S(10) - textRightReserve);
+            gr.GdiDrawText(t.name, font, col, cx + S(10), tabY, textW, tabH, (canClose ? DT_LEFT : DT_CENTER) | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+            if (canClose && (t.isAct || isHover)) {
+                if (isCloseHover) {
+                    gr.SetSmoothingMode(4);
+                    safeFillRoundRect(gr, closeX, closeY, closeW, closeW, Math.floor(closeW / 2), Math.floor(closeW / 2), withAlpha(c.danger, 26));
+                }
+                Icons.drawClose(gr, closeX + closeW / 2, closeY + closeW / 2, Sf(3.6), isCloseHover ? c.danger : c.textMuted);
+            }
+            if (t.isAct) {
+                const uw = Math.max(S(16), Math.min(textW, S(28)));
+                const ux = canClose ? (cx + S(10) + Math.round((textW - uw) / 2)) : (cx + Math.round((t.w - uw) / 2));
+                gr.SetSmoothingMode(4);
+                safeFillRoundRect(gr, ux, tabY + tabH - S(1), uw, S(2.5), S(1.2), S(1.2), c.accent);
+            }
+            cx += t.w + gap;
+        }
+
+        // "+" button to create a new playlist
+        const addBtn = { id: "pl_add", x: cx, y: tabY, w: addW, h: tabH, tip: T("menuNewPlaylist") };
+        this.topButtons.push(addBtn);
+        if (this.hoverTopId === "pl_add") {
+            gr.SetSmoothingMode(4);
+            safeFillRoundRect(gr, addBtn.x, addBtn.y, addBtn.w, addBtn.h, S(6), S(6), c.bgHover);
+        }
+        Icons.drawPlus(gr, addBtn.x + addBtn.w / 2, addBtn.y + addBtn.h / 2, Sf(5), this.hoverTopId === "pl_add" ? c.accent : c.iconMuted);
+        cx += addW + gap;
+
+        // Overflow "▾" button listing all playlists in a scrollable menu
+        if (needOverflow) {
+            const moreBtn = { id: "pl_more", x: cx, y: tabY, w: dropW, h: tabH, tip: T("plAllPlaylists") };
+            this.topButtons.push(moreBtn);
+            if (this.hoverTopId === "pl_more") {
+                gr.SetSmoothingMode(4);
+                safeFillRoundRect(gr, moreBtn.x, moreBtn.y, moreBtn.w, moreBtn.h, S(6), S(6), c.bgHover);
+            }
+            Icons.drawChevronDown(gr, moreBtn.x + moreBtn.w / 2, moreBtn.y + moreBtn.h / 2, Sf(4.6), this.hoverTopId === "pl_more" ? c.accent : c.iconMuted);
+        }
+    },
+
+    openAllPlaylistsMenu(x, y) {
+        const ap = plman.ActivePlaylist;
+        const items = [];
+        for (let i = 0; i < plman.PlaylistCount; i++) {
+            const idx = i;
+            items.push({
+                label: plman.GetPlaylistName(i) || `Playlist ${i + 1}`,
+                checked: (i === ap),
+                badge: String(plman.PlaylistItemCount(i)),
+                badgePill: true,
+                onClick: () => {
+                    plman.ActivePlaylist = idx;
+                    this.scrollY = 0;
+                    this.rebuild();
+                    window.Repaint();
+                }
+            });
+        }
+        items.push(
+            { separator: true },
+            {
+                label: T("menuNewPlaylist"),
+                icon: "plus",
+                onClick: () => { this.createNewPlaylist(); }
+            }
+        );
+        ContextMenu.open(x, y, items, { minW: 210 });
+    },
+
+    createNewPlaylist() {
+        const np = plman.CreatePlaylist(plman.PlaylistCount, `Playlist ${plman.PlaylistCount + 1}`);
+        if (np >= 0) {
+            plman.ActivePlaylist = np;
+            this.scrollY = 0;
+            this.rebuild();
+            window.Repaint();
+        }
+    },
+
+    renamePlaylist(idx) {
+        if (idx < 0 || idx >= plman.PlaylistCount) return;
+        const cur = plman.GetPlaylistName(idx) || `Playlist ${idx + 1}`;
+        try {
+            const next = utils.InputBox(window.ID, T("plRenamePrompt"), T("plRename"), cur, true);
+            const trimmed = (next || "").trim();
+            if (trimmed && trimmed !== cur) {
+                plman.RenamePlaylist(idx, trimmed);
+                window.Repaint();
+            }
+        } catch (e) {}
     },
 
     commitReorder(fromIdx, insertIdx) {
@@ -376,10 +803,33 @@ const PlaylistView = {
     onMouseDown(x, y) {
         if (!pointInRect(x, y, this.rect)) return false;
 
-        // Top controls
+        // Top controls & playlist tabs
         for (const b of this.topButtons) {
             if (pointInRect(x, y, b)) {
+                if (b.id.indexOf("pl_close_") === 0) {
+                    if (plman.PlaylistCount > 1) {
+                        try {
+                            plman.RemovePlaylistSwitch(b.plIdx);
+                            this.scrollY = 0;
+                            this.rebuild();
+                            if (typeof lastMouseX === "number" && typeof lastMouseY === "number") {
+                                this.onMouseMove(lastMouseX, lastMouseY);
+                            }
+                            window.Repaint();
+                        } catch (e) {}
+                    }
+                    return true;
+                }
+                if (b.id.indexOf("pl_tab_") === 0) {
+                    plman.ActivePlaylist = b.plIdx;
+                    this.scrollY = 0;
+                    this.rebuild();
+                    window.Repaint();
+                    return true;
+                }
                 switch (b.id) {
+                    case "pl_add": this.createNewPlaylist(); return true;
+                    case "pl_more": this.openAllPlaylistsMenu(b.x, b.y + b.h + S(4)); return true;
                     case "expand": Sidebar.setCollapsed(false); break;
                     case "theme": Theme.toggle(); break;
                     case "settings":
@@ -447,6 +897,34 @@ const PlaylistView = {
     },
 
     onRightClick(x, y) {
+        // Right-click a playlist tab to create, rename, or delete it
+        if (pointInRect(x, y, this.topRect)) {
+            for (const t of this.plTabs) {
+                if (!pointInRect(x, y, t)) continue;
+                const canDelete = plman.PlaylistCount > 1;
+                ContextMenu.open(x, y, [
+                    { label: T("menuNewPlaylist"), icon: "plus", onClick: () => this.createNewPlaylist() },
+                    { label: T("plRename"), icon: "sliders", onClick: () => this.renamePlaylist(t.idx) },
+                    { separator: true },
+                    {
+                        label: T("plDelete"),
+                        icon: "trash",
+                        danger: true,
+                        disabled: !canDelete,
+                        onClick: () => {
+                            try {
+                                plman.RemovePlaylistSwitch(t.idx);
+                                this.scrollY = 0;
+                                this.rebuild();
+                                window.Repaint();
+                            } catch (e) {}
+                        }
+                    }
+                ]);
+                return true;
+            }
+            return false;
+        }
         if (!pointInRect(x, y, this.listRect)) return false;
         for (const r of this.rows) {
             if (!pointInRect(x, y, r)) continue;
@@ -513,7 +991,7 @@ const PlaylistView = {
             }
             if (this.dragging) {
                 this.dragMouseY = y;
-                const rowH = S(62);
+                const rowH = this.getRowMetrics().rowH;
                 const relY = y - (this.listRect.y + S(8)) + this.scrollY;
                 this.dragInsertIdx = Math.max(0, Math.min(this.items.length, Math.round(relY / rowH)));
                 this.updateAutoScroll();
@@ -607,7 +1085,7 @@ const PlaylistView = {
 
     onWheel(x, y, step) {
         if (!pointInRect(x, y, this.listRect)) return false;
-        this.scrollY = Math.max(0, Math.min(this.maxScroll, this.scrollY - step * S(62)));
+        this.scrollY = Math.max(0, Math.min(this.maxScroll, this.scrollY - step * this.getRowMetrics().rowH));
         this.onMouseMove(x, y);
         return true;
     }

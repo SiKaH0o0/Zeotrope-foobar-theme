@@ -129,39 +129,161 @@ function setTooltip(text) {
     }
 }
 
-// Settings menu opened from the sidebar's bottom-left gear icon (or empty-area right-click)
-function openSettingsMenu(x, y, opts) {
-    const favCount = Favorites.keys.size;
-    const ap = plman.ActivePlaylist;
-    const playlistSub = [];
-    for (let i = 0; i < plman.PlaylistCount; i++) {
-        const pn = plman.GetPlaylistName(i) || `Playlist ${i + 1}`;
-        const idx = i;
-        playlistSub.push({
-            label: pn,
-            checked: (i === ap),
-            badge: String(plman.PlaylistItemCount(i)),
+// Compact quick menu for right-clicking empty areas (keeps appearance/system prefs inside the top-right ⚙ menu)
+function openQuickMenu(x, y) {
+    const items = [
+        { label: T("menuAddFolder"), icon: "folder", onClick: () => fb.RunMainMenuCommand("File/Add folder...") },
+        { label: T("menuAddFiles"), icon: "music", onClick: () => fb.RunMainMenuCommand("File/Add files...") },
+        { separator: true },
+        {
+            label: T("menuNewPlaylist"),
+            icon: "plus",
+            onClick: () => PlaylistView.createNewPlaylist()
+        },
+        {
+            label: T("menuRefresh"),
+            icon: "refresh",
+            onClick: () => {
+                ArtCache.clear();
+                Lyrics.clear();
+                Library.rebuild(true);
+                PlaylistView.rebuild();
+                ZoetropeView.syncTrack(fb.GetNowPlaying(), true);
+                window.Repaint();
+            }
+        }
+    ];
+    if (Library.hiddenKeys.size > 0) {
+        items.push({
+            label: T("menuRestoreHidden"),
+            icon: "restore",
+            badge: String(Library.hiddenKeys.size),
             badgePill: true,
             onClick: () => {
-                plman.ActivePlaylist = idx;
-                PlaylistView.scrollY = 0;
+                Library.restoreHidden();
+                PlaylistView.rebuild();
                 window.Repaint();
             }
         });
     }
+    ContextMenu.open(x, y, items, { minW: 204 });
+}
 
-    const seekStyles = [
-        ["morph", T("seekMorph")],
-        ["soundcloud", T("seekSoundCloud")],
-        ["aimp", T("seekAimp")],
-        ["capsule", T("seekCapsule")],
-        ["thin", T("seekThin")]
+// Native foobar2000 main menu (File / Edit / View / Playback / Library / Help + Now Playing)
+function openNativeMainMenu(x, y) {
+    try {
+        const base = window.CreatePopupMenu();
+        const defs = [
+            ["file", "File", 1, 200],
+            ["edit", "Edit", 201, 200],
+            ["View", "View", 401, 200],
+            ["playback", "Playback", 601, 300],
+            ["library", "Library", 901, 300],
+            ["help", "Help", 1201, 100]
+        ];
+        const managers = defs.map(([initName, label, start, count]) => {
+            const sub = window.CreatePopupMenu();
+            const mgr = fb.CreateMainMenuManager();
+            mgr.Init(initName);
+            mgr.BuildMenu(sub, start, count);
+            sub.AppendTo(base, 0, label);
+            return { mgr, start, end: start + count };
+        });
+
+        let npMgr = null;
+        if (fb.GetNowPlaying()) {
+            base.AppendMenuSeparator();
+            const npSub = window.CreatePopupMenu();
+            npMgr = fb.CreateContextMenuManager();
+            npMgr.InitNowPlaying();
+            npMgr.BuildMenu(npSub, 1301);
+            npSub.AppendTo(base, 0, "Now Playing");
+        }
+
+        const ret = base.TrackPopupMenu(x, y);
+        if (ret <= 0) return;
+        for (const m of managers) {
+            if (ret >= m.start && ret < m.end) {
+                m.mgr.ExecuteByID(ret - m.start);
+                return;
+            }
+        }
+        if (npMgr && ret >= 1301) {
+            npMgr.ExecuteByID(ret - 1301);
+        }
+    } catch (e) {}
+}
+
+// Settings menu opened from the top-right ⚙ gear button (pure preferences, no quick-action duplication)
+function openSettingsMenu(x, y, opts) {
+    const widthOptions = [
+        ["short", T("rowWidthShort")],
+        ["medium", T("rowWidthMedium")],
+        ["full", T("rowWidthFull")]
     ];
-    const seekSub = seekStyles.map(([key, label]) => ({
+    const widthSub = widthOptions.map(([key, label]) => ({
         label,
-        checked: (WaveformBar.style === key),
-        onClick: () => WaveformBar.setStyle(key)
+        checked: (PlaylistView.rowWidthMode === key),
+        onClick: () => PlaylistView.setRowWidthMode(key)
     }));
+    const widthBadge = PlaylistView.rowWidthMode === "short"
+        ? T("rowWidthBadgeShort")
+        : (PlaylistView.rowWidthMode === "medium" ? T("rowWidthBadgeMedium") : T("rowWidthBadgeFull"));
+
+    const heightOptions = [
+        ["short", T("rowHeightShort")],
+        ["medium", T("rowHeightMedium")],
+        ["tall", T("rowHeightTall")]
+    ];
+    const heightSub = heightOptions.map(([key, label]) => ({
+        label,
+        checked: (PlaylistView.rowHeightMode === key),
+        onClick: () => PlaylistView.setRowHeightMode(key)
+    }));
+    const heightBadge = PlaylistView.rowHeightMode === "short"
+        ? T("rowHeightBadgeShort")
+        : (PlaylistView.rowHeightMode === "tall" ? T("rowHeightBadgeTall") : T("rowHeightBadgeMedium"));
+
+    const tagBadgeText = () => {
+        const n = PlaylistView.getEnabledTagCount();
+        return n === 0 ? T("tagCountOff") : T("tagCountFmt").replace("{n}", String(n));
+    };
+    const tagDefs = [
+        ["codec", T("tagCodec")],
+        ["bits", T("tagBits")],
+        ["sampleRate", T("tagSampleRate")],
+        ["bitrate", T("tagBitrate")],
+        ["channels", T("tagChannels")],
+        ["encoding", T("tagEncoding")],
+        ["fileSize", T("tagFileSize")],
+        ["year", T("tagYear")],
+        ["genre", T("tagGenre")]
+    ];
+    let tagMenuItem = null;
+    const tagToggleItems = tagDefs.map(([key, label]) => ({
+        label,
+        toggle: PlaylistView.isTagEnabled(key),
+        keepOpen: true,
+        onClick: (item) => {
+            item.toggle = PlaylistView.toggleTag(key);
+            if (tagMenuItem) tagMenuItem.badge = tagBadgeText();
+            ContextMenu.repaintActive();
+        }
+    }));
+    const syncTagToggles = () => {
+        for (let i = 0; i < tagDefs.length; i++) {
+            tagToggleItems[i].toggle = PlaylistView.isTagEnabled(tagDefs[i][0]);
+        }
+        if (tagMenuItem) tagMenuItem.badge = tagBadgeText();
+        ContextMenu.repaintActive();
+    };
+    const tagSub = [
+        ...tagToggleItems,
+        { separator: true },
+        { label: T("tagAllOn"), keepOpen: true, onClick: () => { PlaylistView.setAllTags(PlaylistView.TAG_KEYS); syncTagToggles(); } },
+        { label: T("tagAllOff"), keepOpen: true, onClick: () => { PlaylistView.setAllTags([]); syncTagToggles(); } },
+        { label: T("tagReset"), keepOpen: true, onClick: () => { PlaylistView.resetTags(); syncTagToggles(); } }
+    ];
 
     const zoomLevels = [
         [0.85, T("zoomCompact")],
@@ -179,12 +301,12 @@ function openSettingsMenu(x, y, opts) {
         {
             label: "简体中文",
             checked: (Theme.lang === "zh"),
-            onClick: () => { Theme.setLang("zh"); PlayerBar.updateNowPlaying(); window.Repaint(); }
+            onClick: () => { Theme.setLang("zh"); PlayerBar.updateNowPlaying(); PlaylistView.rebuild(); window.Repaint(); }
         },
         {
             label: "English",
             checked: (Theme.lang === "en"),
-            onClick: () => { Theme.setLang("en"); PlayerBar.updateNowPlaying(); window.Repaint(); }
+            onClick: () => { Theme.setLang("en"); PlayerBar.updateNowPlaying(); PlaylistView.rebuild(); window.Repaint(); }
         }
     ];
 
@@ -204,64 +326,25 @@ function openSettingsMenu(x, y, opts) {
         { label: T("barStatusPane"), onClick: () => fb.RunMainMenuCommand("View/Show status pane") }
     ];
 
-    const isDark = (Theme.mode === "dark");
+    tagMenuItem = { label: T("menuTrackTags"), icon: "tag", badge: tagBadgeText(), submenu: tagSub };
     const items = [
-        { label: T("menuAddFolder"), icon: "folder", onClick: () => fb.RunMainMenuCommand("File/Add folder...") },
-        { label: T("menuAddFiles"), icon: "music", onClick: () => fb.RunMainMenuCommand("File/Add files...") },
-        { separator: true },
         {
-            label: T("menuFavoritesToPlaylist"),
-            icon: favCount > 0 ? "heart_filled" : "heart",
-            badge: String(favCount),
-            badgePill: true,
-            disabled: favCount === 0,
-            onClick: () => {
-                const favTracks = Library.allTracks.filter(t => Favorites.has(t.key));
-                if (favTracks.length > 0) Library.replacePlaylistWithTracks(favTracks, 0);
-            }
-        },
-        {
-            label: T("menuNewPlaylist"),
-            icon: "plus",
-            onClick: () => {
-                const np = plman.CreatePlaylist(plman.PlaylistCount, `Playlist ${plman.PlaylistCount + 1}`);
-                if (np >= 0) plman.ActivePlaylist = np;
-            }
-        },
-        {
-            label: T("menuSwitchPlaylist"),
-            icon: "list",
-            submenu: playlistSub
-        },
-        { separator: true },
-        {
-            label: T("menuDarkMode"),
-            icon: isDark ? "sun" : "moon",
-            toggle: isDark,
+            label: T("menuWaveform"),
+            icon: "wave",
+            toggle: WaveformBar.waveEnabled,
             keepOpen: true,
             onClick: (item) => {
-                Theme.toggle();
-                const nowDark = (Theme.mode === "dark");
-                item.toggle = nowDark;
-                item.icon = nowDark ? "sun" : "moon";
-                window.Repaint();
+                WaveformBar.toggleWave();
+                item.toggle = WaveformBar.waveEnabled;
+                ContextMenu.repaintActive();
             }
         },
-        { label: T("menuSeekbar"), icon: "wave", submenu: seekSub },
+        { label: T("menuRowWidth"), icon: "width", badge: widthBadge, submenu: widthSub },
+        { label: T("menuRowHeight"), icon: "height", badge: heightBadge, submenu: heightSub },
+        tagMenuItem,
         { label: T("menuZoom"), icon: "scale", badge: `${Math.round(Theme.userZoom * 100)}%`, submenu: zoomSub },
         { label: T("menuLang"), icon: "globe", badge: Theme.lang === "zh" ? "中文" : "EN", submenu: langSub },
-        {
-            label: T("menuRefresh"),
-            icon: "refresh",
-            onClick: () => {
-                ArtCache.clear();
-                Lyrics.clear();
-                Library.rebuild(true);
-                PlaylistView.rebuild();
-                ZoetropeView.syncTrack(fb.GetNowPlaying(), true);
-                window.Repaint();
-            }
-        }
+        { separator: true }
     ];
 
     if (Library.hiddenKeys.size > 0) {
@@ -279,13 +362,13 @@ function openSettingsMenu(x, y, opts) {
     }
 
     items.push(
-        { separator: true },
         { label: T("menuNativeBars"), icon: "layout", submenu: barsSub },
+        { label: T("menuMainMenu"), icon: "list", onClick: () => openNativeMainMenu(x, y) },
         { label: T("menuPrefs"), icon: "sliders", onClick: () => fb.RunMainMenuCommand("File/Preferences") },
         { label: T("menuReload"), icon: "restore", onClick: () => window.Reload() }
     );
 
-    const menuOpts = Object.assign({ minW: 244 }, opts || {});
+    const menuOpts = Object.assign({ minW: 236 }, opts || {});
     ContextMenu.open(x, y, items, menuOpts);
 }
 
@@ -297,6 +380,7 @@ if (__ZEOTROPE_ENV_OK) {
     updateWindowSizeLimits();
     WaveformBar.init();
     Sidebar.init();
+    PlaylistView.init();
     Library.rebuild();
     PlaylistView.rebuild();
     PlayerBar.updateNowPlaying();
@@ -358,8 +442,14 @@ function on_mouse_lbtn_down(x, y, mask) {
         ContextMenu.onMouseDown(x, y);
         return;
     }
-    if (WaveformBar.onMouseDown(x, y)) return;
-    if (PlayerBar.onMouseDown(x, y)) return;
+    if (WaveformBar.onMouseDown(x, y)) {
+        if (Sidebar.searchOpen && !Sidebar.searchText) Sidebar.closeSearch(false);
+        return;
+    }
+    if (PlayerBar.onMouseDown(x, y)) {
+        if (Sidebar.searchOpen && !Sidebar.searchText) Sidebar.closeSearch(false);
+        return;
+    }
     if (ZoetropeView.isOpen()) {
         ZoetropeView.onMouseDown(x, y);
         return;
@@ -397,12 +487,17 @@ function on_mouse_lbtn_dblclk(x, y, mask) {
         (Sidebar.collapseBtnRect && pointInRect(x, y, Sidebar.collapseBtnRect)) ||
         (Sidebar.settingsBtnRect && pointInRect(x, y, Sidebar.settingsBtnRect)) ||
         (Sidebar.searchBtnRect && pointInRect(x, y, Sidebar.searchBtnRect)) ||
-        (Sidebar.searchClearRect && pointInRect(x, y, Sidebar.searchClearRect))
+        (Sidebar.searchClearRect && pointInRect(x, y, Sidebar.searchClearRect)) ||
+        Sidebar.rows.some(r => r.actions && r.actions.some(a => pointInRect(x, y, a)))
     )) {
         Sidebar.onMouseDown(x, y);
         return;
     }
-    if (PlaylistView.topButtons.some(b => pointInRect(x, y, b))) {
+    if (PlaylistView.topButtons.some(b => pointInRect(x, y, b)) ||
+        PlaylistView.rows.some(r =>
+            PlaylistView.hoverPlIdx === r.plIdx &&
+            (pointInRect(x, y, r.heartRect) || pointInRect(x, y, r.removeRect))
+        )) {
         PlaylistView.onMouseDown(x, y);
         return;
     }
@@ -419,7 +514,7 @@ function on_mouse_rbtn_up(x, y, mask) {
         if (Sidebar.onRightClick(x, y)) return true;
         if (PlaylistView.onRightClick(x, y)) return true;
     }
-    openSettingsMenu(x, y);
+    openQuickMenu(x, y);
     return true;
 }
 
@@ -469,16 +564,19 @@ function on_mouse_leave() {
     if (!__ZEOTROPE_ENV_OK) return;
     setTooltip("");
     ContextMenu.hoverIdx = -1;
+    if (ContextMenu.sub) ContextMenu.sub.hoverIdx = -1;
     WaveformBar.onMouseLeave();
     PlayerBar.hoverId = null;
     Sidebar.hoverTopBtn = null;
     Sidebar.hoverRowIdx = -1;
     Sidebar.hoverActionId = null;
     Sidebar.hoverSettings = false;
-    PlaylistView.cancelDrag();
-    PlaylistView.hoverTopId = null;
-    PlaylistView.hoverPlIdx = -1;
-    PlaylistView.hoverAction = null;
+    // Keep drag reordering and edge auto-scroll alive if the pointer briefly grazes the window edge.
+    if (PlaylistView.dragCandidateIdx < 0 && !PlaylistView.dragging) {
+        PlaylistView.hoverTopId = null;
+        PlaylistView.hoverPlIdx = -1;
+        PlaylistView.hoverAction = null;
+    }
     ZoetropeView.hoverBtnId = null;
     ZoetropeView.hoverLyricIdx = -1;
     ZoetropeView.hoverInFrame = false;
@@ -487,6 +585,10 @@ function on_mouse_leave() {
 
 function on_mouse_wheel(step) {
     if (!__ZEOTROPE_ENV_OK) return;
+    if (ContextMenu.active) {
+        if (ContextMenu.onWheel(lastMouseX, lastMouseY, step)) ContextMenu.repaintActive();
+        return;
+    }
     if (PlayerBar.onWheel(lastMouseX, lastMouseY, step)) {
         window.Repaint();
         return;
@@ -564,7 +666,13 @@ function on_focus(isFocused) {
     if (!__ZEOTROPE_ENV_OK) return;
     if (!isFocused) {
         if (ContextMenu.active) ContextMenu.close();
+        // Reset IME composition state on focus loss in case on_ime_end never arrived.
+        Sidebar.imeActive = false;
+        Sidebar.imeText = "";
+        Sidebar.imeCursor = 0;
+        if (PlaylistView.dragCandidateIdx >= 0 || PlaylistView.dragging) PlaylistView.cancelDrag();
         if (Sidebar.searchOpen && !Sidebar.searchText) Sidebar.closeSearch(false);
+        else if (Sidebar.searchOpen) window.RepaintRect(Sidebar.rect.x, Sidebar.rect.y, Sidebar.rect.w, S(48));
     }
 }
 

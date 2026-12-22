@@ -1,18 +1,18 @@
 ﻿"use strict";
 
 /**
- * Two-state morphing waveform seekbar anchored along the top edge of the
- * bottom player bar.
+ * Two-state thin-line seekbar anchored along the top edge of the bottom player
+ * bar, with an optional hover/drag upward waveform overlay toggle.
  *
  * Resting: ultra-clean thin baseline + solid warm-orange dot.
- * Hover (90ms debounce) / Drag: smooth 200ms easeOutCubic upward waveform
- * overlay + floating warm-orange time capsule with pointer triangle.
+ * Hover (90ms debounce) / Drag: floating warm-orange time capsule with pointer
+ * triangle, plus an optional 200ms easeOutCubic upward waveform overlay.
  * Zero layout jump because it draws last over the bottom edge of the view.
  */
 
 const WaveformBar = {
     rect: { x: 0, y: 0, w: 0, h: 0 }, // Full-width anchor along the top edge of the bottom bar
-    style: "morph", // "morph" | "soundcloud" | "aimp" | "capsule" | "thin"
+    waveEnabled: true,
     POINTS: 1200,
     waveform: null,
     cache: new Map(),
@@ -30,6 +30,7 @@ const WaveformBar = {
     hoverX: -1,
     inHotZone: false,
     dragging: false,
+    lastSeekAt: 0,
     hoverDelayTimer: 0,
     animTimer: 0,
     animLastMs: 0,
@@ -39,18 +40,42 @@ const WaveformBar = {
     waveProgress: 0,
 
     init() {
-        const saved = window.GetProperty("Zeotrope.SeekbarStyle", "morph");
-        if (saved === "morph" || saved === "soundcloud" || saved === "aimp" || saved === "capsule" || saved === "thin") {
-            this.style = saved;
-        } else {
-            this.style = "morph";
-        }
+        const saved = window.GetProperty("Zeotrope.WaveformEnabled", true);
+        this.waveEnabled = !(saved === false || saved === 0 || saved === "false" || saved === "0");
     },
 
-    setStyle(st) {
-        this.style = st;
-        window.SetProperty("Zeotrope.SeekbarStyle", st);
-        window.Repaint();
+    setWaveEnabled(enabled) {
+        const next = !!enabled;
+        if (this.waveEnabled === next) return;
+        this.waveEnabled = next;
+        window.SetProperty("Zeotrope.WaveformEnabled", next);
+        if (!next) {
+            this.stopTimer();
+            this.loading = false;
+            this.loadToken++;
+            this.waveTarget = 0;
+            this.waveProgress = 0;
+            this.waveform = null;
+            this.loadedPoints = 0;
+            this.visiblePos = 0;
+            this.visiblePoints = 0;
+            this.followSpeed = 0;
+            this.currentPathKey = "";
+        } else {
+            const np = fb.GetNowPlaying();
+            if (np) {
+                this.loadForHandle(np);
+            }
+            if (this.uiTarget === 1 && this.hasWaveformData()) {
+                this.waveTarget = 1;
+                this.ensureAnimTimer();
+            }
+        }
+        this.repaintOverlay();
+    },
+
+    toggleWave() {
+        this.setWaveEnabled(!this.waveEnabled);
     },
 
     stopTimer() {
@@ -90,7 +115,7 @@ const WaveformBar = {
 
     setExpanded(expanded) {
         this.uiTarget = expanded ? 1 : 0;
-        this.waveTarget = (expanded && this.hasWaveformData()) ? 1 : 0;
+        this.waveTarget = (expanded && this.waveEnabled && this.hasWaveformData()) ? 1 : 0;
         this.ensureAnimTimer();
     },
 
@@ -105,7 +130,7 @@ const WaveformBar = {
         const dt = Math.max(0, Math.min(60, now - (this.animLastMs || now)));
         this.animLastMs = now;
 
-        if (this.uiTarget === 1 && this.hasWaveformData() && this.waveTarget === 0) {
+        if (this.uiTarget === 1 && this.waveEnabled && this.hasWaveformData() && this.waveTarget === 0) {
             this.waveTarget = 1;
         }
 
@@ -157,7 +182,7 @@ const WaveformBar = {
         }
         this.visiblePoints = Math.min(loaded, Math.floor(this.visiblePos));
 
-        if (this.uiTarget === 1 && this.visiblePoints > 0 && this.waveTarget === 0) {
+        if (this.uiTarget === 1 && this.waveEnabled && this.visiblePoints > 0 && this.waveTarget === 0) {
             this.waveTarget = 1;
             this.ensureAnimTimer();
         }
@@ -172,6 +197,20 @@ const WaveformBar = {
     },
 
     async loadForHandle(handle) {
+        if (!this.waveEnabled) {
+            this.loadToken++;
+            this.stopTimer();
+            this.waveform = null;
+            this.loadedPoints = 0;
+            this.visiblePos = 0;
+            this.visiblePoints = 0;
+            this.followSpeed = 0;
+            this.loading = false;
+            this.waveProgress = 0;
+            this.waveTarget = 0;
+            this.currentPathKey = "";
+            return;
+        }
         const key = handle ? trackKeyOf(handle) : "";
         if (key === this.currentPathKey && this.waveform) return;
         this.currentPathKey = key;
@@ -284,21 +323,19 @@ const WaveformBar = {
         const waveEase = easeOutCubic(this.waveProgress);
         const maxWaveH = S(30);
 
-        // 1. Optional upward waveform overlay (for morph / soundcloud / aimp)
-        const alwaysWave = (this.style === "soundcloud" || this.style === "aimp");
-        const activeWaveEase = alwaysWave ? (this.hasWaveformData() ? 1 : 0) : waveEase;
+        // 1. Optional upward waveform overlay on hover/drag
         let currentWavePeak = 0;
 
-        if (activeWaveEase > 0.01 && this.hasWaveformData() && this.style !== "capsule" && this.style !== "thin") {
+        if (this.waveEnabled && waveEase > 0.01 && this.hasWaveformData()) {
             // Subtle backdrop scrim behind the waveform so playlist text stays calm
-            const scrimH = Math.round((maxWaveH + S(12)) * activeWaveEase);
+            const scrimH = Math.round((maxWaveH + S(12)) * waveEase);
             if (scrimH > 0) {
                 // Angle 89 avoids a known GDI+/JSplitter artifact at exact 90 degrees.
                 gr.FillGradRect(
                     x, baseY - scrimH, w, scrimH,
                     89,
                     withAlpha(c.bgPlayer, 0),
-                    withAlpha(c.bgPlayer, Math.round(230 * activeWaveEase))
+                    withAlpha(c.bgPlayer, Math.round(230 * waveEase))
                 );
             }
 
@@ -322,46 +359,26 @@ const WaveformBar = {
                 }
                 const amp = Math.pow(Math.min(1, peak), 0.78);
                 const isPlayed = (bx + barW * 0.5) <= playedX;
-                const barH = Math.max(Sf(2), amp * maxWaveH * activeWaveEase);
+                const barH = Math.max(Sf(2), amp * maxWaveH * waveEase);
                 if (barH > currentWavePeak) currentWavePeak = barH;
 
-                if (this.style === "aimp") {
-                    const hh = barH * 0.55;
-                    gr.FillSolidRect(bx, baseY - hh, barW, hh * 2, isPlayed ? c.wavePlayed : c.waveBg);
-                } else {
-                    safeFillRoundRect(gr, bx, baseY - barH, barW, barH, barRad, barRad, isPlayed ? c.wavePlayed : c.waveBg);
-                    if (this.style === "soundcloud") {
-                        const refH = Math.max(Sf(1), barH * 0.28);
-                        gr.FillSolidRect(bx, baseY + S(1), barW, refH, withAlpha(isPlayed ? c.wavePlayed : c.waveBg, 85));
-                    }
-                }
+                safeFillRoundRect(gr, bx, baseY - barH, barW, barH, barRad, barRad, isPlayed ? c.wavePlayed : c.waveBg);
             }
         }
 
         // 2. Baseline horizontal track anchored along the top edge of the bottom player bar
-        const trackH = (this.style === "capsule")
-            ? Math.max(4, S(5))
-            : (this.style === "thin" ? Math.max(2, S(2.5)) : Math.max(3, S(3.5)));
+        const trackH = Math.max(3, S(3.5));
         const trackTop = Math.round(baseY - trackH / 2);
         gr.FillSolidRect(x, trackTop, w, trackH, c.border);
         if (progress > 0) {
             gr.FillSolidRect(x, trackTop, Math.max(trackH, Math.round(w * progress)), trackH, c.wavePlayed);
         }
 
-        // 3. Solid orange playhead dot (always visible for morph/capsule; subtle on hover for thin)
-        const showDot = (this.style !== "thin") || uiEase > 0.05 || this.inHotZone;
-        if (showDot) {
-            const baseDotR = (this.style === "capsule") ? Sf(6) : Sf(5.2);
-            const dotR = baseDotR + Sf(1.0) * uiEase;
-            const dotX = Math.max(x + dotR, Math.min(x + w - dotR, playedX));
-            gr.SetSmoothingMode(4);
-            if (this.style === "capsule") {
-                gr.FillEllipse(dotX - dotR, baseY - dotR, dotR * 2, dotR * 2, c.bgPlayer);
-                gr.DrawEllipse(dotX - dotR, baseY - dotR, dotR * 2, dotR * 2, Sf(2.2), c.wavePlayed);
-            } else {
-                gr.FillEllipse(dotX - dotR, baseY - dotR, dotR * 2, dotR * 2, c.wavePlayed);
-            }
-        }
+        // 3. Solid orange playhead dot
+        const dotR = Sf(5.2) + Sf(1.0) * uiEase;
+        const dotX = Math.max(x + dotR, Math.min(x + w - dotR, playedX));
+        gr.SetSmoothingMode(4);
+        gr.FillEllipse(dotX - dotR, baseY - dotR, dotR * 2, dotR * 2, c.wavePlayed);
 
         // 4. Resting timestamps tucked lightly below the left/right edges (fade out on hover/drag)
         const restAlpha = Math.round(255 * (1 - uiEase));
@@ -424,6 +441,7 @@ const WaveformBar = {
         this.stopHoverDelay();
         this.setExpanded(true);
         this.seekAt(x);
+        this.lastSeekAt = Date.now();
         return true;
     },
 
@@ -433,7 +451,12 @@ const WaveformBar = {
         if (this.dragging) {
             this.inHotZone = hot;
             this.hoverX = x;
-            this.seekAt(x);
+            // Throttle live seeks during drag to prevent crackling on large lossless/network files; commit on mouseUp.
+            const now = Date.now();
+            if (now - this.lastSeekAt >= 120) {
+                this.lastSeekAt = now;
+                this.seekAt(x);
+            }
             this.repaintOverlay();
             return true;
         }
@@ -468,6 +491,11 @@ const WaveformBar = {
     onMouseUp(x, y) {
         if (!this.dragging) return false;
         this.dragging = false;
+        if (x !== undefined) {
+            this.hoverX = x;
+            this.seekAt(x);
+            this.lastSeekAt = Date.now();
+        }
         const stillHot = (x !== undefined && y !== undefined) ? pointInRect(x, y, this.getHotRect()) : this.inHotZone;
         this.inHotZone = stillHot;
         if (!stillHot) {

@@ -260,7 +260,8 @@ const ZoetropeView = {
             drawCoverFit(gr, coverImg, fx, y, leftW, h);
             // Very subtle edge gradient toward the lyrics panel for seamless visual flow
             const fadeW = Math.min(S(56), Math.round(leftW * 0.1));
-            gr.FillGradRect(fx + leftW - fadeW, y, fadeW, h, 0, withAlpha(c.zoetropeBg, 0), withAlpha(c.zoetropeBg, 140));
+            // Angle 1 avoids a known GDI+/JSplitter rendering artifact at exact 0 degrees.
+            gr.FillGradRect(fx + leftW - fadeW, y, fadeW, h, 1, withAlpha(c.zoetropeBg, 0), withAlpha(c.zoetropeBg, 140));
         } else {
             const sq = Math.min(leftW - S(48), h - S(96), S(540));
             const px = fx + Math.round((leftW - sq) / 2);
@@ -294,8 +295,9 @@ const ZoetropeView = {
             const range = (isCurrent && lyrics.synced) ? Lyrics.getActiveRange(lyrics, fb.PlaybackTime) : { start: -1, end: -1 };
             const curScroll = isCurrent ? this.lyricScrollY : 0;
 
-            // Compute wrapped heights per line so long lyrics wrap naturally instead of truncating.
-            const baseLineH = S(26);
+            // Compute wrapped heights per line using each row's actual font line height so bold CJK wraps stay roomy.
+            const dimLineH = S(26);
+            const actLineH = S(31);
             const gapH = S(14);
             let totalH = S(20);
             const heights = new Array(lines.length);
@@ -309,7 +311,7 @@ const ZoetropeView = {
                     const est = gr.EstimateLineWrap(lines[i].text, font, lW);
                     if (Array.isArray(est)) wrappedCount = Math.max(1, Math.floor(est.length / 2));
                 } catch (e) {}
-                const rowH = wrappedCount * baseLineH + gapH;
+                const rowH = wrappedCount * (isAct ? actLineH : dimLineH) + gapH;
                 heights[i] = rowH;
                 totalH += rowH;
             }
@@ -489,7 +491,7 @@ const ZoetropeView = {
         }
 
         // Click a synced lyric line to seek directly to it
-        if (this.currentFrame && this.currentFrame.lyrics.synced) {
+        if (this.currentFrame && this.currentFrame.lyrics && this.currentFrame.lyrics.synced) {
             for (const lr of this.lyricLinesRect) {
                 if (pointInRect(x, y, lr) && lr.time >= 0) {
                     fb.PlaybackTime = lr.time;

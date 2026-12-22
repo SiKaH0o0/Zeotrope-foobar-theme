@@ -23,6 +23,8 @@ const ContextMenu = {
     anchorBottom: false,
     rowRects: [],
     hoverIdx: -1,
+    scrollY: 0,
+    maxScroll: 0,
 
     // Active floating submenu (max depth 1)
     sub: null, // { parentIdx, items, x, y, w, h, rowRects, hoverIdx, openProgress }
@@ -65,20 +67,20 @@ const ContextMenu = {
         let w = 0;
         for (let i = 0; i < s.length; i++) {
             const code = s.charCodeAt(i);
-            w += (code >= 0x2E80) ? S(12.6) : S(bold ? 7.2 : 6.7);
+            w += (code >= 0x2E80) ? S(14.5) : S(bold ? 8.2 : 7.6);
         }
         return w;
     },
 
     measurePanel(items, minWOverride) {
-        const minW = S(minWOverride || 196);
-        const maxW = S(320);
-        const itemH = S(30);
+        const minW = S(minWOverride || 212);
+        const maxW = S(340);
+        const itemH = S(34);
         const sepH = S(7);
         const padX = S(6);
         const padY = S(5);
         const hasAnyIconOrCheck = items.some(it => !it.separator && (it.icon || it.checked !== undefined));
-        const textLeftPad = hasAnyIconOrCheck ? S(32) : S(14);
+        const textLeftPad = hasAnyIconOrCheck ? S(34) : S(14);
 
         let maxRowW = minW - padX * 2;
         let totalH = padY * 2;
@@ -98,9 +100,14 @@ const ContextMenu = {
             const rowW = textLeftPad + labelW + rightW;
             if (rowW > maxRowW) maxRowW = rowW;
         }
+        const margin = S(8);
+        const maxPanelH = Math.max(S(120), (window.Height || 600) - margin * 2);
+        const clampedH = Math.min(totalH, maxPanelH);
         return {
             w: Math.min(maxW, Math.max(minW, Math.round(maxRowW + padX * 2))),
-            h: totalH,
+            h: clampedH,
+            contentH: totalH,
+            maxScroll: Math.max(0, totalH - clampedH),
             hasAnyIconOrCheck
         };
     },
@@ -125,6 +132,8 @@ const ContextMenu = {
         const m = this.measurePanel(items, o.minW);
         this.w = m.w;
         this.h = m.h;
+        this.scrollY = 0;
+        this.maxScroll = m.maxScroll;
         this.hasIcons = m.hasAnyIconOrCheck;
 
         const margin = S(8);
@@ -152,7 +161,7 @@ const ContextMenu = {
 
         const m = this.measurePanel(items, 188);
         const margin = S(8);
-        const gap = S(4);
+        const gap = S(2);
         let sx = this.x + this.w + gap;
         if (sx + m.w > window.Width - margin) {
             sx = this.x - m.w - gap;
@@ -169,6 +178,8 @@ const ContextMenu = {
             y: sy,
             w: m.w,
             h: m.h,
+            scrollY: 0,
+            maxScroll: m.maxScroll,
             hasIcons: m.hasAnyIconOrCheck,
             rowRects: [],
             hoverIdx: -1,
@@ -223,6 +234,9 @@ const ContextMenu = {
             case "layout": Icons.drawLayoutBars(gr, cx, cy, Sf(5.8), col); break;
             case "sliders": Icons.drawSliders(gr, cx, cy, Sf(5.8), col); break;
             case "check": Icons.drawCheck(gr, cx, cy, Sf(5.2), col); break;
+            case "width": Icons.drawRowWidth(gr, cx, cy, Sf(5.8), col); break;
+            case "height": Icons.drawRowHeight(gr, cx, cy, Sf(5.8), col); break;
+            case "tag": Icons.drawTag(gr, cx, cy, Sf(5.8), col); break;
             case "sun": Icons.drawSunMoon(gr, cx, cy, Sf(6.6), true, col); break;
             case "moon": Icons.drawSunMoon(gr, cx, cy, Sf(6.6), false, col); break;
         }
@@ -238,7 +252,7 @@ const ContextMenu = {
         const my = panel.y + yOff;
         const padX = S(6);
         const padY = S(5);
-        const itemH = S(30);
+        const itemH = S(34);
         const sepH = S(7);
         const rad = S(10);
 
@@ -254,17 +268,32 @@ const ContextMenu = {
         gr.DrawRoundRect(mx, my, panel.w, panel.h, rad, rad, 1, withAlpha(c.menuBorder, alpha));
 
         const rowRects = [];
-        let cy = my + padY;
-        const textLeftOff = panel.hasIcons ? S(32) : S(12);
+        const viewTop = my + padY;
+        const viewBot = my + panel.h - padY;
+        const viewH = Math.max(0, viewBot - viewTop);
+        panel.scrollY = Math.max(0, Math.min(panel.scrollY || 0, panel.maxScroll || 0));
+        let cy = viewTop - panel.scrollY;
+        const hasScroll = (panel.maxScroll || 0) > 0;
+        const textLeftOff = panel.hasIcons ? S(34) : S(12);
+        const scrollReserve = hasScroll ? S(6) : 0;
 
+        if (hasScroll) gr.PushClip(mx, viewTop, panel.w, viewH);
         for (let i = 0; i < panel.items.length; i++) {
             const it = panel.items[i];
             if (it.separator) {
-                gr.DrawLine(mx + S(12), cy + Math.floor(sepH / 2), mx + panel.w - S(12), cy + Math.floor(sepH / 2), 1, withAlpha(c.divider, alpha));
+                if (cy + sepH >= viewTop && cy <= viewBot) {
+                    gr.DrawLine(mx + S(12), cy + Math.floor(sepH / 2), mx + panel.w - S(12) - scrollReserve, cy + Math.floor(sepH / 2), 1, withAlpha(c.divider, alpha));
+                }
                 cy += sepH;
                 continue;
             }
-            const r = { idx: i, x: mx + padX, y: cy, w: panel.w - padX * 2, h: itemH, item: it };
+            if (cy + itemH < viewTop || cy > viewBot) {
+                cy += itemH;
+                continue;
+            }
+            const hitTop = Math.max(viewTop, cy);
+            const hitBot = Math.min(viewBot, cy + itemH);
+            const r = { idx: i, x: mx + padX, y: cy, w: panel.w - padX * 2 - scrollReserve, h: itemH, hitX: mx, hitW: panel.w - scrollReserve, hitY: hitTop, hitH: Math.max(0, hitBot - hitTop), item: it };
             rowRects.push(r);
 
             const isDisabled = !!it.disabled;
@@ -313,8 +342,8 @@ const ContextMenu = {
 
             if (it.badge !== undefined && it.badge !== null && it.badge !== "") {
                 const badgeStr = String(it.badge);
-                const estW = Math.max(S(18), Math.round(this.estimateTextWidth(badgeStr, false) + S(10)));
-                const badgeH = S(17);
+                const estW = Math.max(S(20), Math.round(this.estimateTextWidth(badgeStr, false) + S(8)));
+                const badgeH = S(19);
                 const badgeX = rightEdge - estW;
                 const badgeY = r.y + Math.floor((r.h - badgeH) / 2);
                 if (it.badgePill) {
@@ -322,7 +351,7 @@ const ContextMenu = {
                 }
                 gr.GdiDrawText(
                     badgeStr,
-                    Theme.fonts.tiny,
+                    Theme.fonts.small,
                     withAlpha(isDisabled ? c.textMuted : c.textSecondary, alpha),
                     badgeX, badgeY, estW, badgeH,
                     DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX
@@ -338,12 +367,16 @@ const ContextMenu = {
             const textW = Math.max(S(36), rightEdge - textX);
             gr.GdiDrawText(
                 it.label || "",
-                (it.danger || it.checked) ? Theme.fonts.smallBold : Theme.fonts.small,
+                (it.danger || it.checked) ? Theme.fonts.menuBold : Theme.fonts.menu,
                 withAlpha(baseFg, alpha),
                 textX, r.y, textW, r.h,
                 DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX
             );
             cy += itemH;
+        }
+        if (hasScroll) {
+            drawScrollbar(gr, mx + panel.w - S(1), viewTop + S(2), Math.max(S(16), viewH - S(4)), panel.scrollY, panel.maxScroll);
+            gr.PopClip();
         }
         panel.rowRects = rowRects;
     },
@@ -363,6 +396,32 @@ const ContextMenu = {
         return false;
     },
 
+    rowHit(x, y, r) {
+        const hx = (r.hitX !== undefined) ? r.hitX : r.x;
+        const hw = (r.hitW !== undefined) ? r.hitW : r.w;
+        const hy = (r.hitY !== undefined) ? r.hitY : r.y;
+        const hh = (r.hitH !== undefined) ? r.hitH : r.h;
+        return x >= hx && x <= hx + hw && y >= hy && y <= hy + hh;
+    },
+
+    onWheel(x, y, step) {
+        if (!this.active) return false;
+        const target = (this.sub && x >= this.sub.x && x <= this.sub.x + this.sub.w && y >= this.sub.y && y <= this.sub.y + this.sub.h)
+            ? this.sub
+            : ((x >= this.x && x <= this.x + this.w && y >= this.y && y <= this.y + this.h) ? this : null);
+        if (target && (target.maxScroll || 0) > 0) {
+            target.scrollY = Math.max(0, Math.min(target.maxScroll, (target.scrollY || 0) - step * S(45)));
+            if (target === this && this.sub) {
+                this._lastSubRect = { x: this.sub.x, y: this.sub.y, w: this.sub.w, h: this.sub.h };
+                this.sub = null;
+            }
+            this.onMouseMove(x, y);
+            return true;
+        }
+        // Swallow wheel events while a menu is open so underlying playlist/Zoetrope never scroll or skip tracks.
+        return true;
+    },
+
     onMouseMove(x, y) {
         if (!this.active) return false;
         let changed = false;
@@ -371,7 +430,7 @@ const ContextMenu = {
         if (this.sub && x >= this.sub.x && x <= this.sub.x + this.sub.w && y >= this.sub.y && y <= this.sub.y + this.sub.h) {
             let nextSub = -1;
             for (const r of this.sub.rowRects) {
-                if (!r.item.disabled && pointInRect(x, y, r)) { nextSub = r.idx; break; }
+                if (!r.item.disabled && this.rowHit(x, y, r)) { nextSub = r.idx; break; }
             }
             if (nextSub !== this.sub.hoverIdx) {
                 this.sub.hoverIdx = nextSub;
@@ -380,13 +439,17 @@ const ContextMenu = {
             return changed;
         }
 
-        // Keep submenu open while pointer crosses the tiny gap toward it
+        // Keep submenu open while pointer crosses the gap (or parent outer padding) toward it.
         if (this.sub) {
             const pRow = this.rowRects.find(r => r.idx === this.sub.parentIdx);
-            const minX = Math.min(this.x + this.w, this.sub.x + this.sub.w);
-            const maxX = Math.max(this.x, this.sub.x);
-            const inBridge = pRow && y >= Math.min(pRow.y, this.sub.y) - S(6) && y <= Math.max(pRow.y + pRow.h, this.sub.y + this.sub.h) + S(6) && x >= minX - S(6) && x <= maxX + S(6);
-            if (inBridge && !(x >= this.x && x <= this.x + this.w)) {
+            const gapLeft = (this.sub.x < this.x) ? (this.sub.x + this.sub.w) : (this.x + this.w);
+            const gapRight = (this.sub.x < this.x) ? this.x : this.sub.x;
+            const inGap = pRow &&
+                x >= gapLeft - S(8) && x <= gapRight + S(8) &&
+                y >= Math.min(pRow.y, this.sub.y) - S(8) &&
+                y <= Math.max(pRow.y + pRow.h, this.sub.y + this.sub.h) + S(8) &&
+                !(x >= this.x + S(8) && x <= this.x + this.w - S(8));
+            if (inGap) {
                 return false;
             }
         }
@@ -394,7 +457,7 @@ const ContextMenu = {
         let next = -1;
         let nextRow = null;
         for (const r of this.rowRects) {
-            if (!r.item.disabled && pointInRect(x, y, r)) {
+            if (!r.item.disabled && this.rowHit(x, y, r)) {
                 next = r.idx;
                 nextRow = r;
                 break;
@@ -409,7 +472,8 @@ const ContextMenu = {
                 this.openSubmenu(nextRow);
                 changed = true;
             }
-        } else if (this.sub && x >= this.x && x <= this.x + this.w) {
+        } else if (this.sub) {
+            // Close submenu whenever pointer leaves both panels and bridge, or moves onto a non-submenu row.
             this._lastSubRect = { x: this.sub.x, y: this.sub.y, w: this.sub.w, h: this.sub.h };
             this.sub = null;
             changed = true;
@@ -422,7 +486,7 @@ const ContextMenu = {
         // Submenu clicks
         if (this.sub) {
             for (const r of this.sub.rowRects) {
-                if (pointInRect(x, y, r)) {
+                if (this.rowHit(x, y, r)) {
                     if (r.item.disabled) return true;
                     const fn = r.item.onClick;
                     if (!r.item.keepOpen) this.close();
@@ -433,7 +497,7 @@ const ContextMenu = {
         }
         // Parent menu clicks
         for (const r of this.rowRects) {
-            if (pointInRect(x, y, r)) {
+            if (this.rowHit(x, y, r)) {
                 if (r.item.disabled) return true;
                 if (r.item.submenu) {
                     this.openSubmenu(r);

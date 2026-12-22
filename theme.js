@@ -158,6 +158,7 @@ const THEMES = {
 const I18N = {
     en: {
         emptyLibrary: "Click ⚙ at top-right to add music",
+        emptySearch: "No matching results",
         favCollection: "Favorites",
         emptyFavorites: "Heart tracks or folders to pin them here",
         emptyPlaylist: "Playlist is empty",
@@ -171,20 +172,50 @@ const I18N = {
         menuNewPlaylist: "New Playlist",
         menuSwitchPlaylist: "Switch Playlist",
         menuFavoritesToPlaylist: "Play Favorites",
-        menuToDark: "Dark Mode",
-        menuToLight: "Light Mode",
+        plRename: "Rename",
+        plRenamePrompt: "Enter playlist name:",
+        plDelete: "Delete playlist",
+        plAllPlaylists: "All playlists",
         menuDarkMode: "Dark Mode",
         menuNativeBars: "Native UI Bars",
         barToolbars: "Toolbars",
         barMainMenu: "Menu Bar",
         barStatusBar: "Status Bar",
         barStatusPane: "Status Pane",
-        menuSeekbar: "Seekbar Style",
-        seekMorph: "Thin Line + Hover Waveform",
-        seekSoundCloud: "SoundCloud Bars",
-        seekAimp: "AIMP Mirrored Waveform",
-        seekCapsule: "Capsule Slider",
-        seekThin: "Ultra-Thin Line",
+        menuWaveform: "Seekbar Waveform",
+        menuRowWidth: "Row Width",
+        rowWidthShort: "Short",
+        rowWidthMedium: "Medium",
+        rowWidthFull: "Full",
+        rowWidthBadgeShort: "Short",
+        rowWidthBadgeMedium: "Medium",
+        rowWidthBadgeFull: "Full",
+        menuRowHeight: "Row Height",
+        rowHeightShort: "Compact",
+        rowHeightMedium: "Medium",
+        rowHeightTall: "Tall",
+        rowHeightBadgeShort: "Compact",
+        rowHeightBadgeMedium: "Medium",
+        rowHeightBadgeTall: "Tall",
+        menuTrackTags: "Track Tags",
+        tagCountOff: "Off",
+        tagCountFmt: "{n}",
+        tagCodec: "Codec",
+        tagBits: "Bit Depth",
+        tagSampleRate: "Sample Rate",
+        tagBitrate: "Bitrate",
+        tagChannels: "Channels",
+        tagEncoding: "Encoding",
+        tagFileSize: "File Size",
+        tagYear: "Year",
+        tagGenre: "Genre",
+        tagAllOn: "Enable All",
+        tagAllOff: "Disable All",
+        tagReset: "Reset Defaults",
+        tagStereo: "Stereo",
+        tagMono: "Mono",
+        tagLossless: "Lossless",
+        tagLossy: "Lossy",
         menuZoom: "UI Scale",
         zoomCompact: "Compact (85%)",
         zoomDefault: "Auto DPI (100%)",
@@ -192,10 +223,7 @@ const I18N = {
         zoomXL: "Extra Large (130%)",
         menuLang: "Language / 语言",
         menuRefresh: "Refresh Library",
-        menuToggleToolbars: "Show / Hide Native Toolbars",
-        menuToggleMainMenu: "Show / Hide Native Menu Bar",
-        menuToggleStatusBar: "Show / Hide Native Status Bar",
-        menuToggleStatusPane: "Show / Hide Native Status Pane",
+        menuMainMenu: "foobar2000 Menu...",
         menuPrefs: "foobar2000 Preferences",
         menuReload: "Reload Theme",
         tipSearch: "Search library",
@@ -219,16 +247,17 @@ const I18N = {
         menuRemoveFromLib: "Remove",
         menuRestoreHidden: "Restore hidden items",
         menuMoreNative: "Properties & more...",
-        tipModeDefault: "Sequential (Default)",
-        tipModeRepeatList: "Repeat playlist",
+        tipModeDefault: "Sequential",
         tipModeRepeatOne: "Repeat track",
         tipModeShuffle: "Shuffle",
         tipMute: "Mute / Unmute",
+        tipAudioSpec: "Open Preferences (Output / DSP)",
         tipDetails: "Open Zoetrope view",
         tipCloseDetails: "Back to playlist (Esc)"
     },
     zh: {
         emptyLibrary: "点击右上角 ⚙ 导入音乐",
+        emptySearch: "无匹配结果",
         favCollection: "我喜欢的",
         emptyFavorites: "给歌曲或文件夹点爱心即可置顶到这里",
         emptyPlaylist: "播放列表为空",
@@ -242,20 +271,50 @@ const I18N = {
         menuNewPlaylist: "新建播放列表",
         menuSwitchPlaylist: "切换播放列表",
         menuFavoritesToPlaylist: "播放我收藏的歌曲",
-        menuToDark: "深色模式",
-        menuToLight: "浅色模式",
+        plRename: "重命名",
+        plRenamePrompt: "请输入新的播放列表名称：",
+        plDelete: "删除播放列表",
+        plAllPlaylists: "全部播放列表",
         menuDarkMode: "深色模式",
         menuNativeBars: "原生界面栏",
         barToolbars: "工具栏",
         barMainMenu: "菜单栏",
         barStatusBar: "状态栏",
         barStatusPane: "状态面板",
-        menuSeekbar: "进度条风格",
-        seekMorph: "细线 + 悬停展开声波",
-        seekSoundCloud: "SoundCloud 柱状波形",
-        seekAimp: "AIMP 镜像波形",
-        seekCapsule: "胶囊滑块",
-        seekThin: "超薄细线",
+        menuWaveform: "进度条声波",
+        menuRowWidth: "列表宽度",
+        rowWidthShort: "短",
+        rowWidthMedium: "中",
+        rowWidthFull: "长",
+        rowWidthBadgeShort: "短",
+        rowWidthBadgeMedium: "中",
+        rowWidthBadgeFull: "长",
+        menuRowHeight: "列表高度",
+        rowHeightShort: "紧凑",
+        rowHeightMedium: "适中",
+        rowHeightTall: "宽松",
+        rowHeightBadgeShort: "紧凑",
+        rowHeightBadgeMedium: "适中",
+        rowHeightBadgeTall: "宽松",
+        menuTrackTags: "歌曲标签",
+        tagCountOff: "关闭",
+        tagCountFmt: "{n} 项",
+        tagCodec: "格式",
+        tagBits: "位深",
+        tagSampleRate: "采样率",
+        tagBitrate: "码率",
+        tagChannels: "声道",
+        tagEncoding: "编码属性",
+        tagFileSize: "文件大小",
+        tagYear: "年份",
+        tagGenre: "流派",
+        tagAllOn: "全部开启",
+        tagAllOff: "全部关闭",
+        tagReset: "恢复默认",
+        tagStereo: "立体声",
+        tagMono: "单声道",
+        tagLossless: "无损",
+        tagLossy: "有损",
         menuZoom: "界面缩放",
         zoomCompact: "紧凑 (85%)",
         zoomDefault: "自动 DPI (100%)",
@@ -263,10 +322,7 @@ const I18N = {
         zoomXL: "超大 (130%)",
         menuLang: "Language / 语言",
         menuRefresh: "刷新曲库",
-        menuToggleToolbars: "显示 / 隐藏原生工具栏",
-        menuToggleMainMenu: "显示 / 隐藏原生菜单栏",
-        menuToggleStatusBar: "显示 / 隐藏原生状态栏",
-        menuToggleStatusPane: "显示 / 隐藏原生状态面板",
+        menuMainMenu: "foobar2000 主菜单...",
         menuPrefs: "foobar2000 偏好设置",
         menuReload: "重新加载主题",
         tipSearch: "搜索曲库",
@@ -290,11 +346,11 @@ const I18N = {
         menuRemoveFromLib: "移除",
         menuRestoreHidden: "恢复已隐藏曲目",
         menuMoreNative: "属性与更多...",
-        tipModeDefault: "顺序播放 (默认)",
-        tipModeRepeatList: "列表循环",
+        tipModeDefault: "顺序播放",
         tipModeRepeatOne: "单曲循环",
         tipModeShuffle: "列表随机",
         tipMute: "静音 / 取消静音",
+        tipAudioSpec: "打开偏好设置（输出 / DSP）",
         tipDetails: "打开走马灯详情页",
         tipCloseDetails: "返回播放列表 (Esc)"
     }
@@ -356,8 +412,13 @@ const Theme = {
             titleXl: gdi.Font(fam, fs(20), 1),
             titleLg: gdi.Font(fam, fs(16), 1),
             titleMd: gdi.Font(fam, fs(14), 1),
+            rowTitle: gdi.Font(fam, fs(15), 0),
+            rowTitleBold: gdi.Font(fam, fs(15), 1),
+            rowTitleLg: gdi.Font(fam, fs(16), 0),
             body: gdi.Font(fam, fs(13), 0),
             bodyBold: gdi.Font(fam, fs(13), 1),
+            menu: gdi.Font(fam, fs(14), 0),
+            menuBold: gdi.Font(fam, fs(14), 1),
             small: gdi.Font(fam, fs(12), 0),
             smallBold: gdi.Font(fam, fs(12), 1),
             tiny: gdi.Font(numFam, fs(10.5), 0),
@@ -469,22 +530,60 @@ const Icons = {
         gr.DrawLine(cx + w / 2, cy + h / 2, cx + w / 2, cy + h / 2 - ah, lw, col);
     },
 
-    drawRepeat(gr, cx, cy, r, col, single) {
+    drawSequential(gr, cx, cy, r, col) {
+        // Two stacked horizontal right-pointing arrows (top upper barb, bottom lower barb).
         gr.SetSmoothingMode(4);
-        const w = r * 1.5;
-        const h = r * 0.96;
-        const rad = Sf(3);
-        const lw = Sf(1.5);
-        const a = Sf(2.8);
-        gr.DrawRoundRect(cx - w / 2, cy - h / 2, w, h, rad, rad, lw, col);
-        gr.FillPolygon(col, 0, [
-            cx + w * 0.16, cy - h / 2 - a,
-            cx + w * 0.48, cy - h / 2,
-            cx + w * 0.16, cy - h / 2 + a
-        ]);
-        if (single) {
-            gr.DrawLine(cx, cy - r * 0.25, cx, cy + r * 0.28, Sf(1.5), col);
-        }
+        const lw = Sf(1.6);
+        const xL = cx - r * 0.88;
+        const xR = cx + r * 0.88;
+        const dy = r * 0.38;
+        const ah = r * 0.36;
+        // Top arrow (single upper barb)
+        gr.DrawLine(xL, cy - dy, xR, cy - dy, lw, col);
+        gr.DrawLine(xR, cy - dy, xR - ah, cy - dy - ah * 0.85, lw, col);
+        // Bottom arrow (single lower barb)
+        gr.DrawLine(xL, cy + dy, xR, cy + dy, lw, col);
+        gr.DrawLine(xR, cy + dy, xR - ah, cy + dy + ah * 0.85, lw, col);
+    },
+
+    drawRepeat(gr, cx, cy, r, col) {
+        // Open rounded loop with opposing outward curved arrows and a centered "1".
+        gr.SetSmoothingMode(4);
+        const lw = Sf(1.55);
+        const hw = r * 0.88;
+        const hh = r * 0.62;
+        const cr = r * 0.30;
+        const ah = r * 0.28;
+        const steps = 8;
+
+        const drawQuad = (x0, y0, x1, y1, x2, y2) => {
+            let px = x0;
+            let py = y0;
+            for (let i = 1; i <= steps; i++) {
+                const t = i / steps;
+                const mt = 1 - t;
+                const nx = mt * mt * x0 + 2 * mt * t * x1 + t * t * x2;
+                const ny = mt * mt * y0 + 2 * mt * t * y1 + t * t * y2;
+                gr.DrawLine(px, py, nx, ny, lw, col);
+                px = nx;
+                py = ny;
+            }
+        };
+
+        // Upper-right path: top -> rounded top-right corner -> down right side + outer barb
+        gr.DrawLine(cx - hw + cr * 0.55, cy - hh, cx + hw - cr, cy - hh, lw, col);
+        drawQuad(cx + hw - cr, cy - hh, cx + hw, cy - hh, cx + hw, cy - hh + cr);
+        gr.DrawLine(cx + hw, cy - hh + cr, cx + hw, cy + hh * 0.52, lw, col);
+        gr.DrawLine(cx + hw, cy + hh * 0.52, cx + hw + ah, cy + hh * 0.52 - ah * 0.9, lw, col);
+
+        // Lower-left path: bottom -> rounded bottom-left corner -> up left side + outer barb
+        gr.DrawLine(cx + hw - cr * 0.55, cy + hh, cx - hw + cr, cy + hh, lw, col);
+        drawQuad(cx - hw + cr, cy + hh, cx - hw, cy + hh, cx - hw, cy + hh - cr);
+        gr.DrawLine(cx - hw, cy + hh - cr, cx - hw, cy - hh * 0.52, lw, col);
+        gr.DrawLine(cx - hw, cy - hh * 0.52, cx - hw - ah, cy - hh * 0.52 + ah * 0.9, lw, col);
+
+        // Centered "1"
+        gr.DrawLine(cx, cy - r * 0.30, cx, cy + r * 0.32, lw, col);
     },
 
     drawHeart(gr, cx, cy, r, filled, col) {
@@ -860,6 +959,51 @@ const Icons = {
         const lw = Sf(1.75);
         gr.DrawLine(cx - r * 0.72, cy + r * 0.05, cx - r * 0.16, cy + r * 0.62, lw, col);
         gr.DrawLine(cx - r * 0.16, cy + r * 0.62, cx + r * 0.78, cy - r * 0.56, lw, col);
+    },
+
+    drawRowWidth(gr, cx, cy, r, col) {
+        // Horizontal double-arrow icon for playlist row width setting.
+        gr.SetSmoothingMode(4);
+        const lw = Sf(1.4);
+        const xL = cx - r * 0.92;
+        const xR = cx + r * 0.92;
+        const ah = r * 0.42;
+        gr.DrawLine(xL, cy, xR, cy, lw, col);
+        gr.DrawLine(xL + ah, cy - ah, xL, cy, lw, col);
+        gr.DrawLine(xL + ah, cy + ah, xL, cy, lw, col);
+        gr.DrawLine(xR - ah, cy - ah, xR, cy, lw, col);
+        gr.DrawLine(xR - ah, cy + ah, xR, cy, lw, col);
+    },
+
+    drawRowHeight(gr, cx, cy, r, col) {
+        // Vertical double-arrow icon for playlist row height setting.
+        gr.SetSmoothingMode(4);
+        const lw = Sf(1.4);
+        const yT = cy - r * 0.92;
+        const yB = cy + r * 0.92;
+        const ah = r * 0.42;
+        gr.DrawLine(cx, yT, cx, yB, lw, col);
+        gr.DrawLine(cx - ah, yT + ah, cx, yT, lw, col);
+        gr.DrawLine(cx + ah, yT + ah, cx, yT, lw, col);
+        gr.DrawLine(cx - ah, yB - ah, cx, yB, lw, col);
+        gr.DrawLine(cx + ah, yB - ah, cx, yB, lw, col);
+    },
+
+    drawTag(gr, cx, cy, r, col) {
+        // Minimal horizontal tag outline with eyelet dot.
+        gr.SetSmoothingMode(4);
+        const lw = Sf(1.35);
+        const x0 = cx - r * 0.88;
+        const x1 = cx - r * 0.24;
+        const x2 = cx + r * 0.86;
+        const hy = r * 0.60;
+        gr.DrawLine(x0, cy, x1, cy - hy, lw, col);
+        gr.DrawLine(x1, cy - hy, x2, cy - hy, lw, col);
+        gr.DrawLine(x2, cy - hy, x2, cy + hy, lw, col);
+        gr.DrawLine(x2, cy + hy, x1, cy + hy, lw, col);
+        gr.DrawLine(x1, cy + hy, x0, cy, lw, col);
+        const dr = Math.max(Sf(0.95), r * 0.16);
+        gr.FillEllipse(cx - r * 0.28 - dr, cy - dr, dr * 2, dr * 2, col);
     },
 
     drawCoverPlaceholder(gr, x, y, w, h, radius) {

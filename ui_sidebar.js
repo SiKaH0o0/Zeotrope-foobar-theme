@@ -262,7 +262,7 @@ const Sidebar = {
         }
 
         if (flat.length === 0) {
-            gr.GdiDrawText(T("emptyLibrary"), Theme.fonts.small, c.textMuted, x + S(14), listTop + S(24), w - S(28), S(40), DT_CENTER | DT_VCENTER | DT_WORDBREAK | DT_NOPREFIX);
+            gr.GdiDrawText(hasQuery ? T("emptySearch") : T("emptyLibrary"), Theme.fonts.small, c.textMuted, x + S(14), listTop + S(24), w - S(28), S(40), DT_CENTER | DT_VCENTER | DT_WORDBREAK | DT_NOPREFIX);
             this.maxScroll = 0;
             this.scrollY = 0;
             return;
@@ -693,6 +693,20 @@ const Sidebar = {
                         icon: "plus",
                         onClick: () => { Library.appendTracksToPlaylist(fullTracks); window.Repaint(); }
                     },
+                    {
+                        label: T("menuMoreNative"),
+                        icon: "more",
+                        onClick: () => {
+                            const handles = fb.CreateHandleList();
+                            for (const t of fullTracks) handles.Add(t.handle);
+                            const menu = window.CreatePopupMenu();
+                            const ctx = fb.CreateContextMenuManager();
+                            ctx.InitContext(handles);
+                            ctx.BuildMenu(menu, 1);
+                            const idx = menu.TrackPopupMenu(x, y);
+                            if (idx > 0) ctx.ExecuteByID(idx - 1);
+                        }
+                    },
                     { separator: true },
                     {
                         label: T("tipUnfav"),
@@ -773,6 +787,20 @@ const Sidebar = {
                         onClick: () => {
                             Favorites.toggleMany(fullTracks);
                             window.Repaint();
+                        }
+                    },
+                    {
+                        label: T("menuMoreNative"),
+                        icon: "more",
+                        onClick: () => {
+                            const handles = fb.CreateHandleList();
+                            for (const t of fullTracks) handles.Add(t.handle);
+                            const menu = window.CreatePopupMenu();
+                            const ctx = fb.CreateContextMenuManager();
+                            ctx.InitContext(handles);
+                            ctx.BuildMenu(menu, 1);
+                            const idx = menu.TrackPopupMenu(x, y);
+                            if (idx > 0) ctx.ExecuteByID(idx - 1);
                         }
                     },
                     { separator: true },

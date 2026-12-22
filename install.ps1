@@ -23,9 +23,13 @@ function Resolve-ProfileDir([string]$InputPath) {
         (Test-Path -LiteralPath (Join-Path $resolved "themes"))) {
         return $resolved
     }
-    if ((Test-Path -LiteralPath (Join-Path $resolved "foobar2000.exe")) -and
-        (Test-Path -LiteralPath (Join-Path $resolved "portable_mode_enabled"))) {
-        return (Join-Path $resolved "profile")
+    if (Test-Path -LiteralPath (Join-Path $resolved "foobar2000.exe")) {
+        if (Test-Path -LiteralPath (Join-Path $resolved "portable_mode_enabled")) {
+            return (Join-Path $resolved "profile")
+        }
+        $std = Join-Path $env:APPDATA "foobar2000-v2"
+        Write-Host "Detected standard foobar2000 installation; installing into user profile: $std" -ForegroundColor Cyan
+        return $std
     }
     return $resolved
 }
